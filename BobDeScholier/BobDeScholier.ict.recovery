@@ -4517,8 +4517,32 @@ assets:
                 r.knop = k;
               }
 
-              OP.bericht = tekstOp('', 800, 634, 20, 0xb03030, 0.5);
-              tekstOp('WASD / pijltjes  •  E of spatie = actie  •  Esc = terug', 790, 668, 18, 0x5a6a9a, 0.5);
+              OP.bericht = tekstOp('', 800, 646, 20, 0xb03030, 0.5);
+
+              // Uitleg bij de gekozen optie (onderaan de bladzijde)
+              const uitleg = [
+                () => 'Hoe hard de muziek speelt.',
+                () => 'Hoe hard de geluiden zijn, zoals een toets pakken of betrapt worden.',
+                () => 'Zet alle muziek en geluid in één keer uit.',
+                () => 'Speel het spel schermvullend.',
+                () => [
+                  'MAKKELIJK: leraren kijken 20% minder ver en lopen 15% langzamer. Camera\'s staan korter aan (2,2 s) en langer uit (3,2 s).',
+                  'NORMAAL: de standaardinstelling. Camera\'s staan 3 s aan en 2,5 s uit.',
+                  'MOEILIJK: leraren kijken 10% verder en lopen 12% sneller. Camera\'s staan langer aan (3,6 s) en korter uit (1,8 s).'
+                ][S.moeilijk],
+                () => 'Laat de tijd bovenin het level zien.',
+                () => 'Laat de besturingstips bovenin het level zien.',
+                () => 'Vleugel D, E en A gaan pas open nadat je de vorige vleugel hebt gehaald.',
+                () => 'Wist al je beste tijden. Klik twee keer om te bevestigen.'
+              ];
+              OP.rijen.forEach((r: any, i: number) => {
+                r.uitleg = uitleg[i];
+              });
+              OP.uitleg = tekstOp('', 800, 646, 16, 0x5a6a9a, 0.5);
+              OP.uitleg.style.wordWrap = true;
+              OP.uitleg.style.wordWrapWidth = 560;
+              OP.uitleg.style.align = 'center';
+              tekstOp('WASD / pijltjes  •  E of spatie = actie  •  Esc = terug', 790, 679, 15, 0x7a86b0, 0.5);
               BDS.knop(this, 'TERUG', 340, 650, 190, 52, () => {
                 BDS.sfx('klik');
                 BDS.ga('Main');
@@ -4573,6 +4597,8 @@ assets:
               } else {
                 OP.bericht.alpha = 0;
               }
+              OP.uitleg.text = rij.uitleg ? rij.uitleg() : '';
+              OP.uitleg.visible = OP.berichtTijd <= 0;
             arguments: {}
             lib: core
           - eventKey: OnRoomEnd
