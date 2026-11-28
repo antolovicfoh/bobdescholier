@@ -15,25 +15,30 @@ libs:
   pointer.polyfill: {}
   gamepad: {}
   vkeys: {}
-startroom: -1
+startroom: QBTLWBF3BPhJ1G
 contentTypes: []
 actions:
   - name: Omhoog
     methods:
       - code: keyboard.KeyW
+      - code: keyboard.ArrowUp
   - name: Omlaag
     methods:
       - code: keyboard.KeyS
+      - code: keyboard.ArrowDown
   - name: Links
     methods:
       - code: keyboard.KeyA
+      - code: keyboard.ArrowLeft
   - name: Rechts
     methods:
       - code: keyboard.KeyD
+      - code: keyboard.ArrowRight
   - name: Actie
     methods:
       - code: keyboard.KeyE
       - code: keyboard.Space
+      - code: keyboard.Enter
   - name: Terug
     methods:
       - code: keyboard.Escape
@@ -65,34 +70,94 @@ assets:
         restrictMinY: 0
         isUi: false
         name: HomeRoom
-        backgroundColor: '#4F4F4F'
+        backgroundColor: '#6cc0f0'
         follow: -1
         backgrounds: []
         copies:
-          - x: 530
-            'y': 273.5
+          - x: 0
+            'y': 0
             opacity: 1
             tint: 16777215
             scale:
               x: 1
               'y': 1
             rotation: 0
-            uid: 1WfnqLqPtRbQBh
+            uid: T2sBgtitelZ
             exts: {}
             customProperties: {}
             customText: !<tag:yaml.org,2002:js/undefined> ''
             customSize: !<tag:yaml.org,2002:js/undefined> ''
             customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
             bindings: {}
-          - x: 564
-            'y': 324.5
+          - x: 130
+            'y': 90
             opacity: 1
             tint: 16777215
             scale:
               x: 1
               'y': 1
             rotation: 0
-            uid: zncpbw36TJLF7Q
+            uid: T2sTitelwolk1Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 940
+            'y': 150
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sTitelwolk2Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 40
+            'y': 260
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sTitelwolk1Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 570
+            'y': 150
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.9
+              'y': 0.9
+            rotation: 0
+            uid: T2sTitellogoZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 735
+            'y': 500
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.34
+              'y': 0.34
+            rotation: 0
+            uid: T2sTitelbobZ
             exts: {}
             customProperties: {}
             customText: !<tag:yaml.org,2002:js/undefined> ''
@@ -101,8 +166,383 @@ assets:
             bindings: {}
         tiles: []
         extends: {}
-        lastmod: 1793198869300
-        events: []
+        lastmod: 1793400000000
+        events:
+          - eventKey: OnRoomStart
+            code: |-
+              // ===== BDS: gedeelde helper (instellingen, geluid, overgangen, knoppen) =====
+              // Staat in elke kamer, maar wordt maar één keer uitgevoerd.
+              if (!(window as any).BDS) {
+                const KEY = 'bobdescholier.v1';
+                const S: any = {
+                  muziek: 0.6,      // 0..1
+                  sfx: 0.8,         // 0..1
+                  demp: false,      // alles dempen
+                  timer: true,      // tijd tonen in het level
+                  hints: true,      // besturingstips tonen in het level
+                  moeilijk: 1,      // 0 = makkelijk, 1 = normaal, 2 = moeilijk
+                  best: {}          // beste tijd per level
+                };
+                try {
+                  const raw = localStorage.getItem(KEY);
+                  if (raw) {
+                    Object.assign(S, JSON.parse(raw));
+                  }
+                } catch (e) { /* geen opslag beschikbaar */ }
+
+                const B: any = { S: S, fade: null };
+                B.save = () => {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify(S));
+                  } catch (e) { /* negeren */ }
+                };
+                B.wis = () => {
+                  S.best = {};
+                  B.save();
+                };
+                B.moeilijkNaam = ['Makkelijk', 'Normaal', 'Moeilijk'];
+
+                // ---------- Geluid (met WebAudio zelf gemaakt) ----------
+                let ctx: any = null;
+                let mGain: any = null;
+                let sGain: any = null;
+                let timer: any = null;
+                let stap = 0;
+                let volgende = 0;
+                let huidig = '';
+                const nootHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+                B.pas = () => {
+                  if (!ctx) {
+                    return;
+                  }
+                  mGain.gain.value = S.demp ? 0 : S.muziek * 0.30;
+                  sGain.gain.value = S.demp ? 0 : S.sfx * 0.55;
+                };
+                B.unlock = () => {
+                  try {
+                    if (!ctx) {
+                      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+                      if (!AC) {
+                        return;
+                      }
+                      ctx = new AC();
+                      mGain = ctx.createGain();
+                      sGain = ctx.createGain();
+                      mGain.connect(ctx.destination);
+                      sGain.connect(ctx.destination);
+                      B.pas();
+                      if (huidig) {
+                        const h = huidig;
+                        huidig = '';
+                        B.muziek(h);
+                      }
+                    }
+                    if (ctx.state === 'suspended') {
+                      ctx.resume();
+                    }
+                  } catch (e) { /* geen geluid */ }
+                };
+                const toon = (dest: any, f: number, t: number, d: number, type: string, v: number, naar?: number) => {
+                  const o = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  o.type = type;
+                  o.frequency.setValueAtTime(f, t);
+                  if (naar) {
+                    o.frequency.exponentialRampToValueAtTime(naar, t + d);
+                  }
+                  g.gain.setValueAtTime(0.0001, t);
+                  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                  o.connect(g);
+                  g.connect(dest);
+                  o.start(t);
+                  o.stop(t + d + 0.03);
+                };
+                const SFX: any = {
+                  klik: [[520, 0, 0.07, 'square', 0.5]],
+                  hover: [[880, 0, 0.04, 'triangle', 0.25]],
+                  tik: [[700, 0, 0.03, 'triangle', 0.3]],
+                  deur: [[330, 0, 0.12, 'triangle', 0.6, 200], [180, 0.1, 0.15, 'square', 0.3]],
+                  toets: [[660, 0, 0.09, 'square', 0.4], [880, 0.08, 0.09, 'square', 0.4], [1320, 0.16, 0.16, 'square', 0.4]],
+                  verstop: [[400, 0, 0.08, 'triangle', 0.5, 250]],
+                  betrapt: [[420, 0, 0.7, 'sawtooth', 0.55, 70], [210, 0.05, 0.6, 'square', 0.3, 50]],
+                  win: [[523, 0, 0.12, 'square', 0.4], [659, 0.12, 0.12, 'square', 0.4], [784, 0.24, 0.12, 'square', 0.4], [1047, 0.36, 0.35, 'square', 0.45]],
+                  nee: [[200, 0, 0.12, 'square', 0.45], [160, 0.13, 0.18, 'square', 0.45]]
+                };
+                B.sfx = (naam: string) => {
+                  try {
+                    if (!ctx || S.demp || S.sfx <= 0) {
+                      return;
+                    }
+                    const t0 = ctx.currentTime + 0.01;
+                    for (const n of SFX[naam] || []) {
+                      toon(sGain, n[0], t0 + n[1], n[2], n[3], n[4], n[5]);
+                    }
+                  } catch (e) { /* negeren */ }
+                };
+
+                // Muziek: twee korte lusjes. 'menu' is vrolijk, 'sluip' is stiller en spannender.
+                const TRACKS: any = {
+                  menu: {
+                    tempo: 0.27,
+                    melodie: [76, 0, 79, 76, 72, 0, 79, 0, 74, 0, 71, 74, 79, 0, 74, 0,
+                      72, 0, 76, 72, 69, 0, 76, 0, 77, 0, 72, 69, 72, 0, 0, 0],
+                    bas: [48, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+                      45, 0, 0, 0, 52, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0],
+                    golf: 'triangle', basGolf: 'square'
+                  },
+                  sluip: {
+                    tempo: 0.24,
+                    melodie: [0, 0, 0, 0, 0, 0, 81, 0, 0, 0, 0, 0, 76, 0, 0, 0,
+                      0, 0, 0, 0, 0, 0, 79, 0, 0, 0, 77, 0, 0, 0, 0, 0],
+                    bas: [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 46, 0, 43, 0,
+                      45, 0, 45, 0, 48, 0, 45, 0, 41, 0, 41, 0, 44, 0, 41, 0],
+                    golf: 'sine', basGolf: 'triangle'
+                  }
+                };
+                const speel = () => {
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  const tr = TRACKS[huidig];
+                  while (volgende < ctx.currentTime + 0.4) {
+                    const i = stap % tr.melodie.length;
+                    if (tr.melodie[i]) {
+                      toon(mGain, nootHz(tr.melodie[i]), volgende, tr.tempo * 1.4, tr.golf, 0.35);
+                    }
+                    if (tr.bas[i]) {
+                      toon(mGain, nootHz(tr.bas[i]), volgende, tr.tempo * 1.6, tr.basGolf, 0.4);
+                    }
+                    stap += 1;
+                    volgende += tr.tempo;
+                  }
+                };
+                B.muziek = (naam: string) => {
+                  if (naam === huidig) {
+                    return;
+                  }
+                  huidig = naam || '';
+                  if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                  }
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  stap = 0;
+                  volgende = ctx.currentTime + 0.1;
+                  timer = setInterval(speel, 80);
+                };
+                window.addEventListener('pointerdown', B.unlock);
+                window.addEventListener('keydown', B.unlock);
+
+                // ---------- Overgangen tussen kamers ----------
+                B.begin = (room: any) => {
+                  room.sortableChildren = true;
+                  const g = new PIXI.Graphics();
+                  g.beginFill(0x1a1020);
+                  g.drawRect(0, 0, 1280, 720);
+                  g.endFill();
+                  g.zIndex = 99999;
+                  g.alpha = 1;
+                  room.addChild(g);
+                  B.fade = { g: g, richting: -1, naar: '' };
+                };
+                B.ga = (naam: string) => {
+                  if (!B.fade || B.fade.naar) {
+                    return;
+                  }
+                  B.fade.naar = naam;
+                  B.fade.richting = 1;
+                };
+                B.tik = (dt: number) => {
+                  const f = B.fade;
+                  if (!f) {
+                    return;
+                  }
+                  if (f.richting < 0) {
+                    f.g.alpha = Math.max(0, f.g.alpha - dt * 3.5);
+                  } else if (f.richting > 0) {
+                    f.g.alpha = Math.min(1, f.g.alpha + dt * 4.5);
+                    if (f.g.alpha >= 1 && f.naar) {
+                      const n = f.naar;
+                      f.naar = '';
+                      f.richting = 0;
+                      rooms.switch(n);
+                    }
+                  }
+                };
+
+                // ---------- Knoppen en tekst ----------
+                B.stijl = (grootte: number, kleur?: number, rand?: number) => ({
+                  fontFamily: "'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
+                  fontSize: grootte,
+                  fontWeight: 'bold',
+                  fill: kleur === undefined ? 0xfff4d6 : kleur,
+                  stroke: rand === undefined ? 0x4a2c14 : rand,
+                  strokeThickness: Math.max(3, Math.round(grootte / 6)),
+                  lineJoin: 'round'
+                });
+                B.tekst = (room: any, tekst: string, x: number, y: number, grootte: number, kleur?: number, rand?: number, anker?: number) => {
+                  const t = new PIXI.Text(tekst, B.stijl(grootte, kleur, rand));
+                  t.anchor.set(anker === undefined ? 0.5 : anker, 0.5);
+                  t.x = x;
+                  t.y = y;
+                  room.addChild(t);
+                  return t;
+                };
+                // Houten knop in pixel-stijl. Teken-stand: 0 normaal, 1 hover/gekozen, 2 ingedrukt
+                B.paneel = (g: any, w: number, h: number, stand: number, uit?: boolean) => {
+                  g.clear();
+                  const body = uit ? 0x8a8a8a : [0xb87a45, 0xd9a05a, 0x9a6234][stand];
+                  const licht = uit ? 0xa8a8a8 : [0xd9a066, 0xf2c37e, 0xb87a45][stand];
+                  const donker = uit ? 0x606060 : [0x8d5a2e, 0xa8702f, 0x6b4020][stand];
+                  g.beginFill(0x000000, 0.28);
+                  g.drawRect(5, 7, w, h);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, w, h);
+                  g.endFill();
+                  g.beginFill(body);
+                  g.drawRect(4, 4, w - 8, h - 8);
+                  g.endFill();
+                  g.beginFill(licht);
+                  g.drawRect(4, 4, w - 8, 5);
+                  g.endFill();
+                  g.beginFill(donker);
+                  g.drawRect(4, h - 9, w - 8, 5);
+                  g.endFill();
+                  // hoekjes weghalen voor een "pixel"-uitstraling
+                  g.beginFill(0x000000, 0);
+                  g.endFill();
+                  if (stand === 1 && !uit) {
+                    g.lineStyle(3, 0xffe27a, 1);
+                    g.drawRect(-3, -3, w + 6, h + 6);
+                    g.lineStyle(0);
+                  }
+                };
+                B.knop = (room: any, tekst: string, x: number, y: number, w: number, h: number, klik: any, grootte?: number) => {
+                  const c: any = new PIXI.Container();
+                  const g = new PIXI.Graphics();
+                  c.addChild(g);
+                  const t = new PIXI.Text(tekst, B.stijl(grootte || 30));
+                  t.anchor.set(0.5);
+                  t.x = w / 2;
+                  t.y = h / 2 - 2;
+                  c.addChild(t);
+                  c.pivot.set(w / 2, h / 2);
+                  c.x = x;
+                  c.y = y;
+                  c.w = w;
+                  c.h = h;
+                  c.stand = 0;
+                  c.hover = false;
+                  c.klik = klik;
+                  c.onHover = null;
+                  c.uit = false;
+                  c.t = t;
+                  c.teken = (s: number) => {
+                    c.stand = s;
+                    B.paneel(g, w, h, s, c.uit);
+                    t.y = h / 2 - 2 + (s === 2 ? 3 : 0);
+                    c.scale.set(s === 1 ? 1.04 : 1);
+                  };
+                  c.teken(0);
+                  c.eventMode = 'static';
+                  c.interactive = true;
+                  c.cursor = 'pointer';
+                  c.on('pointerover', () => {
+                    c.hover = true;
+                    if (c.stand !== 1) {
+                      B.sfx('hover');
+                    }
+                    c.teken(1);
+                    if (c.onHover) {
+                      c.onHover();
+                    }
+                  });
+                  c.on('pointerout', () => {
+                    c.hover = false;
+                    c.teken(0);
+                  });
+                  c.on('pointerdown', () => c.teken(2));
+                  c.on('pointerupoutside', () => c.teken(0));
+                  c.on('pointertap', () => {
+                    c.teken(1);
+                    klik();
+                  });
+                  room.addChild(c);
+                  return c;
+                };
+
+                (window as any).BDS = B;
+              }
+              const BDS: any = (window as any).BDS;
+              BDS.begin(this);
+              BDS.muziek('menu');
+
+              const H: any = { sel: 0, knoppen: [], tijd: 0 };
+              (window as any).HOME = H;
+
+              const maak = (tekst: string, y: number, doel: string) => {
+                const k = BDS.knop(this, tekst, 380, y, 340, 78, () => {
+                  BDS.sfx('klik');
+                  BDS.ga(doel);
+                }, 38);
+                const i = H.knoppen.length;
+                k.onHover = () => {
+                  H.sel = i;
+                };
+                H.knoppen.push(k);
+              };
+              maak('SPELEN', 400, 'Main');
+              maak('OPTIES', 495, 'Options');
+
+              BDS.tekst(this, 'Een sluip-avontuur op school', 570, 296, 26, 0xfff4d6, 0x2a3a58);
+              BDS.tekst(this, 'W / S of pijltjes + E of Enter  •  of klik met de muis', 640, 692, 18, 0xffffff, 0x2a3a58);
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              const BDS: any = (window as any).BDS;
+              const H: any = (window as any).HOME;
+              if (!H) {
+                return;
+              }
+              BDS.tik(u.time);
+              H.tijd += u.time;
+              const n = H.knoppen.length;
+              if (actions.Omhoog.pressed) {
+                H.sel = (H.sel + n - 1) % n;
+                BDS.sfx('hover');
+              }
+              if (actions.Omlaag.pressed) {
+                H.sel = (H.sel + 1) % n;
+                BDS.sfx('hover');
+              }
+              if (actions.Actie.pressed) {
+                H.knoppen[H.sel].klik();
+              }
+              H.knoppen.forEach((c: any, i: number) => {
+                if (!c.hover && c.stand !== 2) {
+                  const wil = i === H.sel ? 1 : 0;
+                  if (c.stand !== wil) {
+                    c.teken(wil);
+                  }
+                }
+              });
+            arguments: {}
+            lib: core
+          - eventKey: OnRoomEnd
+            code: |-
+              (window as any).L1 = null;
+              (window as any).HUB = null;
+              (window as any).HOME = null;
+              (window as any).LV = null;
+              (window as any).OP = null;
+            arguments: {}
+            lib: core
         behaviors: []
         extendTypes: ''
         uid: QBTLWBF3BPhJ1G
@@ -125,139 +565,19 @@ assets:
         restrictMinY: 0
         isUi: false
         name: Levels
-        backgroundColor: '#87553A'
+        backgroundColor: '#e8d6a8'
         follow: -1
         backgrounds: []
         copies:
-          - x: 344
-            'y': 240
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 0.875
-              'y': 2.765625
-            rotation: 0
-            uid: kFjcCTP39cpCr6
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 524
-            'y': 240
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 0.875
-              'y': 2.765625
-            rotation: 0
-            uid: Fh5PMdCB3KHmQT
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 704
-            'y': 240
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 0.875
-              'y': 2.765625
-            rotation: 0
-            uid: Mwn7JC8bwK72Rh
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 884
-            'y': 240
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 0.875
-              'y': 2.765625
-            rotation: 0
-            uid: nJGwr764H16cn4
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 377
-            'y': 269.5
+          - x: 0
+            'y': 0
             opacity: 1
             tint: 16777215
             scale:
               x: 1
               'y': 1
             rotation: 0
-            uid: TGmc7rtMPQjbPD
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 558
-            'y': 269.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: CB25FLCRC9crdd
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 739
-            'y': 269.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: FJfpBCDzfn12zm
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 918
-            'y': 269.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: LbrzNR6hJ9Bb8N
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 109
-            'y': 60.5
-            opacity: 1
-            tint: '#757575'
-            scale:
-              x: 0.65714286
-              'y': 2.09375
-            rotation: 0
-            uid: bnGL6qPT7dCrkK
+            uid: T2sBglevelsZ
             exts: {}
             customProperties: {}
             customText: !<tag:yaml.org,2002:js/undefined> ''
@@ -266,8 +586,544 @@ assets:
             bindings: {}
         tiles: []
         extends: {}
-        lastmod: 1793199004283
-        events: []
+        lastmod: 1793400000000
+        events:
+          - eventKey: OnRoomStart
+            code: |-
+              // ===== BDS: gedeelde helper (instellingen, geluid, overgangen, knoppen) =====
+              // Staat in elke kamer, maar wordt maar één keer uitgevoerd.
+              if (!(window as any).BDS) {
+                const KEY = 'bobdescholier.v1';
+                const S: any = {
+                  muziek: 0.6,      // 0..1
+                  sfx: 0.8,         // 0..1
+                  demp: false,      // alles dempen
+                  timer: true,      // tijd tonen in het level
+                  hints: true,      // besturingstips tonen in het level
+                  moeilijk: 1,      // 0 = makkelijk, 1 = normaal, 2 = moeilijk
+                  best: {}          // beste tijd per level
+                };
+                try {
+                  const raw = localStorage.getItem(KEY);
+                  if (raw) {
+                    Object.assign(S, JSON.parse(raw));
+                  }
+                } catch (e) { /* geen opslag beschikbaar */ }
+
+                const B: any = { S: S, fade: null };
+                B.save = () => {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify(S));
+                  } catch (e) { /* negeren */ }
+                };
+                B.wis = () => {
+                  S.best = {};
+                  B.save();
+                };
+                B.moeilijkNaam = ['Makkelijk', 'Normaal', 'Moeilijk'];
+
+                // ---------- Geluid (met WebAudio zelf gemaakt) ----------
+                let ctx: any = null;
+                let mGain: any = null;
+                let sGain: any = null;
+                let timer: any = null;
+                let stap = 0;
+                let volgende = 0;
+                let huidig = '';
+                const nootHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+                B.pas = () => {
+                  if (!ctx) {
+                    return;
+                  }
+                  mGain.gain.value = S.demp ? 0 : S.muziek * 0.30;
+                  sGain.gain.value = S.demp ? 0 : S.sfx * 0.55;
+                };
+                B.unlock = () => {
+                  try {
+                    if (!ctx) {
+                      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+                      if (!AC) {
+                        return;
+                      }
+                      ctx = new AC();
+                      mGain = ctx.createGain();
+                      sGain = ctx.createGain();
+                      mGain.connect(ctx.destination);
+                      sGain.connect(ctx.destination);
+                      B.pas();
+                      if (huidig) {
+                        const h = huidig;
+                        huidig = '';
+                        B.muziek(h);
+                      }
+                    }
+                    if (ctx.state === 'suspended') {
+                      ctx.resume();
+                    }
+                  } catch (e) { /* geen geluid */ }
+                };
+                const toon = (dest: any, f: number, t: number, d: number, type: string, v: number, naar?: number) => {
+                  const o = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  o.type = type;
+                  o.frequency.setValueAtTime(f, t);
+                  if (naar) {
+                    o.frequency.exponentialRampToValueAtTime(naar, t + d);
+                  }
+                  g.gain.setValueAtTime(0.0001, t);
+                  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                  o.connect(g);
+                  g.connect(dest);
+                  o.start(t);
+                  o.stop(t + d + 0.03);
+                };
+                const SFX: any = {
+                  klik: [[520, 0, 0.07, 'square', 0.5]],
+                  hover: [[880, 0, 0.04, 'triangle', 0.25]],
+                  tik: [[700, 0, 0.03, 'triangle', 0.3]],
+                  deur: [[330, 0, 0.12, 'triangle', 0.6, 200], [180, 0.1, 0.15, 'square', 0.3]],
+                  toets: [[660, 0, 0.09, 'square', 0.4], [880, 0.08, 0.09, 'square', 0.4], [1320, 0.16, 0.16, 'square', 0.4]],
+                  verstop: [[400, 0, 0.08, 'triangle', 0.5, 250]],
+                  betrapt: [[420, 0, 0.7, 'sawtooth', 0.55, 70], [210, 0.05, 0.6, 'square', 0.3, 50]],
+                  win: [[523, 0, 0.12, 'square', 0.4], [659, 0.12, 0.12, 'square', 0.4], [784, 0.24, 0.12, 'square', 0.4], [1047, 0.36, 0.35, 'square', 0.45]],
+                  nee: [[200, 0, 0.12, 'square', 0.45], [160, 0.13, 0.18, 'square', 0.45]]
+                };
+                B.sfx = (naam: string) => {
+                  try {
+                    if (!ctx || S.demp || S.sfx <= 0) {
+                      return;
+                    }
+                    const t0 = ctx.currentTime + 0.01;
+                    for (const n of SFX[naam] || []) {
+                      toon(sGain, n[0], t0 + n[1], n[2], n[3], n[4], n[5]);
+                    }
+                  } catch (e) { /* negeren */ }
+                };
+
+                // Muziek: twee korte lusjes. 'menu' is vrolijk, 'sluip' is stiller en spannender.
+                const TRACKS: any = {
+                  menu: {
+                    tempo: 0.27,
+                    melodie: [76, 0, 79, 76, 72, 0, 79, 0, 74, 0, 71, 74, 79, 0, 74, 0,
+                      72, 0, 76, 72, 69, 0, 76, 0, 77, 0, 72, 69, 72, 0, 0, 0],
+                    bas: [48, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+                      45, 0, 0, 0, 52, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0],
+                    golf: 'triangle', basGolf: 'square'
+                  },
+                  sluip: {
+                    tempo: 0.24,
+                    melodie: [0, 0, 0, 0, 0, 0, 81, 0, 0, 0, 0, 0, 76, 0, 0, 0,
+                      0, 0, 0, 0, 0, 0, 79, 0, 0, 0, 77, 0, 0, 0, 0, 0],
+                    bas: [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 46, 0, 43, 0,
+                      45, 0, 45, 0, 48, 0, 45, 0, 41, 0, 41, 0, 44, 0, 41, 0],
+                    golf: 'sine', basGolf: 'triangle'
+                  }
+                };
+                const speel = () => {
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  const tr = TRACKS[huidig];
+                  while (volgende < ctx.currentTime + 0.4) {
+                    const i = stap % tr.melodie.length;
+                    if (tr.melodie[i]) {
+                      toon(mGain, nootHz(tr.melodie[i]), volgende, tr.tempo * 1.4, tr.golf, 0.35);
+                    }
+                    if (tr.bas[i]) {
+                      toon(mGain, nootHz(tr.bas[i]), volgende, tr.tempo * 1.6, tr.basGolf, 0.4);
+                    }
+                    stap += 1;
+                    volgende += tr.tempo;
+                  }
+                };
+                B.muziek = (naam: string) => {
+                  if (naam === huidig) {
+                    return;
+                  }
+                  huidig = naam || '';
+                  if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                  }
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  stap = 0;
+                  volgende = ctx.currentTime + 0.1;
+                  timer = setInterval(speel, 80);
+                };
+                window.addEventListener('pointerdown', B.unlock);
+                window.addEventListener('keydown', B.unlock);
+
+                // ---------- Overgangen tussen kamers ----------
+                B.begin = (room: any) => {
+                  room.sortableChildren = true;
+                  const g = new PIXI.Graphics();
+                  g.beginFill(0x1a1020);
+                  g.drawRect(0, 0, 1280, 720);
+                  g.endFill();
+                  g.zIndex = 99999;
+                  g.alpha = 1;
+                  room.addChild(g);
+                  B.fade = { g: g, richting: -1, naar: '' };
+                };
+                B.ga = (naam: string) => {
+                  if (!B.fade || B.fade.naar) {
+                    return;
+                  }
+                  B.fade.naar = naam;
+                  B.fade.richting = 1;
+                };
+                B.tik = (dt: number) => {
+                  const f = B.fade;
+                  if (!f) {
+                    return;
+                  }
+                  if (f.richting < 0) {
+                    f.g.alpha = Math.max(0, f.g.alpha - dt * 3.5);
+                  } else if (f.richting > 0) {
+                    f.g.alpha = Math.min(1, f.g.alpha + dt * 4.5);
+                    if (f.g.alpha >= 1 && f.naar) {
+                      const n = f.naar;
+                      f.naar = '';
+                      f.richting = 0;
+                      rooms.switch(n);
+                    }
+                  }
+                };
+
+                // ---------- Knoppen en tekst ----------
+                B.stijl = (grootte: number, kleur?: number, rand?: number) => ({
+                  fontFamily: "'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
+                  fontSize: grootte,
+                  fontWeight: 'bold',
+                  fill: kleur === undefined ? 0xfff4d6 : kleur,
+                  stroke: rand === undefined ? 0x4a2c14 : rand,
+                  strokeThickness: Math.max(3, Math.round(grootte / 6)),
+                  lineJoin: 'round'
+                });
+                B.tekst = (room: any, tekst: string, x: number, y: number, grootte: number, kleur?: number, rand?: number, anker?: number) => {
+                  const t = new PIXI.Text(tekst, B.stijl(grootte, kleur, rand));
+                  t.anchor.set(anker === undefined ? 0.5 : anker, 0.5);
+                  t.x = x;
+                  t.y = y;
+                  room.addChild(t);
+                  return t;
+                };
+                // Houten knop in pixel-stijl. Teken-stand: 0 normaal, 1 hover/gekozen, 2 ingedrukt
+                B.paneel = (g: any, w: number, h: number, stand: number, uit?: boolean) => {
+                  g.clear();
+                  const body = uit ? 0x8a8a8a : [0xb87a45, 0xd9a05a, 0x9a6234][stand];
+                  const licht = uit ? 0xa8a8a8 : [0xd9a066, 0xf2c37e, 0xb87a45][stand];
+                  const donker = uit ? 0x606060 : [0x8d5a2e, 0xa8702f, 0x6b4020][stand];
+                  g.beginFill(0x000000, 0.28);
+                  g.drawRect(5, 7, w, h);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, w, h);
+                  g.endFill();
+                  g.beginFill(body);
+                  g.drawRect(4, 4, w - 8, h - 8);
+                  g.endFill();
+                  g.beginFill(licht);
+                  g.drawRect(4, 4, w - 8, 5);
+                  g.endFill();
+                  g.beginFill(donker);
+                  g.drawRect(4, h - 9, w - 8, 5);
+                  g.endFill();
+                  // hoekjes weghalen voor een "pixel"-uitstraling
+                  g.beginFill(0x000000, 0);
+                  g.endFill();
+                  if (stand === 1 && !uit) {
+                    g.lineStyle(3, 0xffe27a, 1);
+                    g.drawRect(-3, -3, w + 6, h + 6);
+                    g.lineStyle(0);
+                  }
+                };
+                B.knop = (room: any, tekst: string, x: number, y: number, w: number, h: number, klik: any, grootte?: number) => {
+                  const c: any = new PIXI.Container();
+                  const g = new PIXI.Graphics();
+                  c.addChild(g);
+                  const t = new PIXI.Text(tekst, B.stijl(grootte || 30));
+                  t.anchor.set(0.5);
+                  t.x = w / 2;
+                  t.y = h / 2 - 2;
+                  c.addChild(t);
+                  c.pivot.set(w / 2, h / 2);
+                  c.x = x;
+                  c.y = y;
+                  c.w = w;
+                  c.h = h;
+                  c.stand = 0;
+                  c.hover = false;
+                  c.klik = klik;
+                  c.onHover = null;
+                  c.uit = false;
+                  c.t = t;
+                  c.teken = (s: number) => {
+                    c.stand = s;
+                    B.paneel(g, w, h, s, c.uit);
+                    t.y = h / 2 - 2 + (s === 2 ? 3 : 0);
+                    c.scale.set(s === 1 ? 1.04 : 1);
+                  };
+                  c.teken(0);
+                  c.eventMode = 'static';
+                  c.interactive = true;
+                  c.cursor = 'pointer';
+                  c.on('pointerover', () => {
+                    c.hover = true;
+                    if (c.stand !== 1) {
+                      B.sfx('hover');
+                    }
+                    c.teken(1);
+                    if (c.onHover) {
+                      c.onHover();
+                    }
+                  });
+                  c.on('pointerout', () => {
+                    c.hover = false;
+                    c.teken(0);
+                  });
+                  c.on('pointerdown', () => c.teken(2));
+                  c.on('pointerupoutside', () => c.teken(0));
+                  c.on('pointertap', () => {
+                    c.teken(1);
+                    klik();
+                  });
+                  room.addChild(c);
+                  return c;
+                };
+
+                (window as any).BDS = B;
+              }
+              const BDS: any = (window as any).BDS;
+              BDS.begin(this);
+              BDS.muziek('menu');
+
+              const LV: any = { sel: 0, kaarten: [], tijd: 0, bericht: null, berichtTijd: 0 };
+              (window as any).LV = LV;
+
+              const krijt = { fontFamily: "'Comic Sans MS', 'Segoe Print', 'Trebuchet MS', cursive", fontWeight: 'bold', fill: 0xf4f8ee, stroke: 0x1f4434, strokeThickness: 4, lineJoin: 'round' };
+              const titel = new PIXI.Text('KIES EEN LEVEL', Object.assign({}, krijt, { fontSize: 50 }));
+              titel.anchor.set(0.5);
+              titel.x = 640;
+              titel.y = 112;
+              this.addChild(titel);
+              const sub = new PIXI.Text('Pak alle toetsen en ontsnap zonder gezien te worden!', Object.assign({}, krijt, { fontSize: 22, fill: 0xffe9a0 }));
+              sub.anchor.set(0.5);
+              sub.x = 640;
+              sub.y = 158;
+              this.addChild(sub);
+
+              const levels = [
+                { nr: 1, naam: 'Het Schoolgebouw', tekst: 'Leraren en camera\'s\nbewaken de gangen', kleur: 0x46a04a, kamer: 'Level1' },
+                { nr: 2, naam: 'De Gymzaal', tekst: '', kleur: 0xd9822b, kamer: '' },
+                { nr: 3, naam: 'De Kantine', tekst: '', kleur: 0x3a7ad9, kamer: '' },
+                { nr: 4, naam: 'De Lerarenkamer', tekst: '', kleur: 0xb04a9a, kamer: '' }
+              ];
+              const KW = 220;
+              const KH = 270;
+
+              const tekenKaart = (g: any, lv: any, gekozen: boolean) => {
+                const open = !!lv.kamer;
+                g.clear();
+                g.beginFill(0x000000, 0.3);
+                g.drawRect(6, 8, KW, KH);
+                g.endFill();
+                g.beginFill(gekozen ? 0xffe27a : 0x3a2210);
+                g.drawRect(-4, -4, KW + 8, KH + 8);
+                g.endFill();
+                g.beginFill(0x3a2210);
+                g.drawRect(0, 0, KW, KH);
+                g.endFill();
+                g.beginFill(open ? 0xfbf3da : 0xc9c4b4);
+                g.drawRect(4, 4, KW - 8, KH - 8);
+                g.endFill();
+                // gekleurde kop
+                g.beginFill(open ? lv.kleur : 0x8c8c8c);
+                g.drawRect(4, 4, KW - 8, 78);
+                g.endFill();
+                g.beginFill(0xffffff, 0.22);
+                g.drawRect(4, 4, KW - 8, 8);
+                g.endFill();
+                // punaise
+                g.beginFill(0xd03030);
+                g.drawRect(KW / 2 - 6, -2, 12, 12);
+                g.endFill();
+              };
+
+              levels.forEach((lv: any, i: number) => {
+                const c: any = new PIXI.Container();
+                const g = new PIXI.Graphics();
+                c.addChild(g);
+                c.pivot.set(KW / 2, KH / 2);
+                c.x = 265 + i * 250;
+                c.y = 335;
+                c.basisX = c.x;
+                c.lv = lv;
+                c.g = g;
+                c.schud = 0;
+                const open = !!lv.kamer;
+                const nr = new PIXI.Text(String(lv.nr), BDS.stijl(62, 0xffffff, 0x2a1a0a));
+                nr.anchor.set(0.5);
+                nr.x = KW / 2;
+                nr.y = 44;
+                c.addChild(nr);
+                const naam = new PIXI.Text(lv.naam, { fontFamily: "'Trebuchet MS', Verdana, sans-serif", fontSize: 22, fontWeight: 'bold', fill: open ? 0x3a2210 : 0x6a6a6a, align: 'center', wordWrap: true, wordWrapWidth: KW - 24 });
+                naam.anchor.set(0.5);
+                naam.x = KW / 2;
+                naam.y = 112;
+                c.addChild(naam);
+                if (open) {
+                  const info = new PIXI.Text(lv.tekst, { fontFamily: "'Trebuchet MS', Verdana, sans-serif", fontSize: 17, fill: 0x5a4020, align: 'center' });
+                  info.anchor.set(0.5);
+                  info.x = KW / 2;
+                  info.y = 168;
+                  c.addChild(info);
+                  const beste = BDS.S.best[String(lv.nr)];
+                  const st = new PIXI.Graphics();
+                  if (beste) {
+                    // gouden ster
+                    st.beginFill(0xffc83a);
+                    const pts: number[] = [];
+                    for (let k = 0; k < 10; k++) {
+                      const r = k % 2 === 0 ? 14 : 6;
+                      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+                      pts.push(KW / 2 - 70 + Math.cos(a) * r, 222 + Math.sin(a) * r);
+                    }
+                    st.drawPolygon(pts);
+                    st.endFill();
+                  }
+                  c.addChild(st);
+                  const bt = new PIXI.Text(beste ? 'Beste tijd: ' + beste + ' s' : 'Nog niet gehaald', { fontFamily: "'Trebuchet MS', Verdana, sans-serif", fontSize: 18, fontWeight: 'bold', fill: beste ? 0x9a6a00 : 0x7a6a50 });
+                  bt.anchor.set(beste ? 0 : 0.5, 0.5);
+                  bt.x = beste ? KW / 2 - 50 : KW / 2;
+                  bt.y = 222;
+                  c.addChild(bt);
+                } else {
+                  // hangslot
+                  const sl = new PIXI.Graphics();
+                  sl.lineStyle(7, 0x555555);
+                  sl.arc(KW / 2, 168, 17, Math.PI, 0);
+                  sl.lineStyle(0);
+                  sl.beginFill(0x6a6a6a);
+                  sl.drawRect(KW / 2 - 26, 168, 52, 40);
+                  sl.endFill();
+                  sl.beginFill(0xe0b040);
+                  sl.drawRect(KW / 2 - 4, 180, 8, 14);
+                  sl.endFill();
+                  c.addChild(sl);
+                  const bk = new PIXI.Text('Binnenkort', { fontFamily: "'Trebuchet MS', Verdana, sans-serif", fontSize: 18, fontWeight: 'bold', fill: 0x6a6a6a });
+                  bk.anchor.set(0.5);
+                  bk.x = KW / 2;
+                  bk.y = 232;
+                  c.addChild(bk);
+                }
+                c.teken = (gek: boolean) => tekenKaart(g, lv, gek);
+                c.teken(false);
+                c.eventMode = 'static';
+                c.interactive = true;
+                c.cursor = 'pointer';
+                c.on('pointerover', () => {
+                  if (LV.sel !== i) {
+                    BDS.sfx('hover');
+                  }
+                  LV.sel = i;
+                });
+                c.on('pointertap', () => LV.kies(i));
+                this.addChild(c);
+                LV.kaarten.push(c);
+              });
+
+              LV.kies = (i: number) => {
+                const c = LV.kaarten[i];
+                if (c.lv.kamer) {
+                  BDS.sfx('klik');
+                  BDS.ga(c.lv.kamer);
+                } else {
+                  BDS.sfx('nee');
+                  c.schud = 0.4;
+                  LV.bericht.text = 'Dit level komt binnenkort!';
+                  LV.berichtTijd = 2;
+                }
+              };
+
+              LV.bericht = new PIXI.Text('', Object.assign({}, krijt, { fontSize: 26, fill: 0xffe9a0 }));
+              LV.bericht.anchor.set(0.5);
+              LV.bericht.x = 640;
+              LV.bericht.y = 500;
+              this.addChild(LV.bericht);
+
+              BDS.knop(this, 'TERUG', 190, 650, 210, 62, () => {
+                BDS.sfx('klik');
+                BDS.ga('Main');
+              }, 28);
+              BDS.knop(this, 'OPTIES', 1090, 650, 210, 62, () => {
+                BDS.sfx('klik');
+                BDS.ga('Options');
+              }, 28);
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              const BDS: any = (window as any).BDS;
+              const LV: any = (window as any).LV;
+              if (!LV) {
+                return;
+              }
+              BDS.tik(u.time);
+              LV.tijd += u.time;
+              const n = LV.kaarten.length;
+              if (actions.Links.pressed) {
+                LV.sel = (LV.sel + n - 1) % n;
+                BDS.sfx('hover');
+              }
+              if (actions.Rechts.pressed) {
+                LV.sel = (LV.sel + 1) % n;
+                BDS.sfx('hover');
+              }
+              if (actions.Actie.pressed) {
+                LV.kies(LV.sel);
+              }
+              if (actions.Terug.pressed) {
+                BDS.sfx('klik');
+                BDS.ga('Main');
+              }
+              LV.kaarten.forEach((c: any, i: number) => {
+                const gekozen = i === LV.sel;
+                if (c.gekozen !== gekozen) {
+                  c.gekozen = gekozen;
+                  c.teken(gekozen);
+                }
+                const doel = gekozen ? 1.06 : 1;
+                c.scale.x += (doel - c.scale.x) * Math.min(1, u.time * 14);
+                c.scale.y = c.scale.x;
+                if (c.schud > 0) {
+                  c.schud -= u.time;
+                  c.x = c.basisX + Math.sin(c.schud * 60) * 7;
+                } else {
+                  c.x = c.basisX;
+                }
+              });
+              if (LV.berichtTijd > 0) {
+                LV.berichtTijd -= u.time;
+                LV.bericht.alpha = Math.min(1, LV.berichtTijd * 2);
+              } else {
+                LV.bericht.alpha = 0;
+              }
+            arguments: {}
+            lib: core
+          - eventKey: OnRoomEnd
+            code: |-
+              (window as any).L1 = null;
+              (window as any).HUB = null;
+              (window as any).HOME = null;
+              (window as any).LV = null;
+              (window as any).OP = null;
+            arguments: {}
+            lib: core
         behaviors: []
         extendTypes: ''
         uid: PL6LW8jk7D2m44
@@ -290,32 +1146,767 @@ assets:
         restrictMinY: 0
         isUi: false
         name: Main
-        backgroundColor: '#87553A'
+        backgroundColor: '#6fba4f'
         follow: -1
         backgrounds: []
         copies:
-          - x: 603.71952042
-            'y': 108.57410783
+          - x: 0
+            'y': 0
             opacity: 1
             tint: 16777215
             scale:
-              x: 3
-              'y': 3
+              x: 1
+              'y': 1
             rotation: 0
-            uid: 5MLMNQwDKNzW8J
+            uid: T2sBghalZ
             exts: {}
             customProperties: {}
             customText: !<tag:yaml.org,2002:js/undefined> ''
             customSize: !<tag:yaml.org,2002:js/undefined> ''
             customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
             bindings: {}
-          - x: 628.74030098
-            'y': 436.43968512
+          - x: 64
+            'y': 330
             opacity: 1
             tint: 16777215
             scale:
-              x: 0.3
-              'y': 0.3
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubboom1Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1222
+            'y': 312
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubboom1Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 56
+            'y': 700
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubboom2Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1236
+            'y': 700
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubboom2Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1120
+            'y': 704
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubboom3Z
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 456
+            'y': 266
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubstruikZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 824
+            'y': 266
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubstruikZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 300
+            'y': 690
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubstruikZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 980
+            'y': 690
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubstruikZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 532
+            'y': 272
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHublantaarnZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 748
+            'y': 272
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHublantaarnZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 515
+            'y': 620
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHublantaarnZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 765
+            'y': 620
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHublantaarnZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 860
+            'y': 388
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubbankjeZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 400
+            'y': 640
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubbankjeZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 880
+            'y': 640
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubbankjeZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 640
+            'y': 500
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubfonteinZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 196
+            'y': 520
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubschuurZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 640
+            'y': 712
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubpoortZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 830
+            'y': 316
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubprikbordZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1090
+            'y': 300
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1
+              'y': 1
+            rotation: 0
+            uid: T2sHubfietsenZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 38
+            'y': 306
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.625
+              'y': 0.8125
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1196
+            'y': 288
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.625
+              'y': 0.8125
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 30
+            'y': 676
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.625
+              'y': 0.8125
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1210
+            'y': 676
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.625
+              'y': 0.8125
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1098
+            'y': 684
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.375
+              'y': 0.6875
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 412
+            'y': 236
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.75
+              'y': 1
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 780
+            'y': 236
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.75
+              'y': 1
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 256
+            'y': 660
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.75
+              'y': 1
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 936
+            'y': 660
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.75
+              'y': 1
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 520
+            'y': 258
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.75
+              'y': 0.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 736
+            'y': 258
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.75
+              'y': 0.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 503
+            'y': 606
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.75
+              'y': 0.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 753
+            'y': 606
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.75
+              'y': 0.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 780
+            'y': 344
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5
+              'y': 1.4375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 320
+            'y': 596
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5
+              'y': 1.4375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 800
+            'y': 596
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5
+              'y': 1.4375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 532
+            'y': 396
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 6.75
+              'y': 3.375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 84
+            'y': 400
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 7
+              'y': 3.8125
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 486
+            'y': 668
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.25
+              'y': 1.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 754
+            'y': 668
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 1.25
+              'y': 1.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 790
+            'y': 288
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.5
+              'y': 0.9375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 1000
+            'y': 274
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5.625
+              'y': 0.875
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 0
+            'y': 0
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 40
+              'y': 7.625
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 0
+            'y': 706
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 40
+              'y': 0.9375
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 924
+            'y': 316
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 9.5
+              'y': 7.5
+            rotation: 0
+            uid: T2sHubblokZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 560
+            'y': 236
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5
+              'y': 2
+            rotation: 0
+            uid: T2sHubzonelevelsZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 150
+            'y': 526
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 2.875
+              'y': 1.375
+            rotation: 0
+            uid: T2sHubzoneoptiesZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 560
+            'y': 652
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 5
+              'y': 1.5625
+            rotation: 0
+            uid: T2sHubzonemenuZ
+            exts: {}
+            customProperties: {}
+            customText: !<tag:yaml.org,2002:js/undefined> ''
+            customSize: !<tag:yaml.org,2002:js/undefined> ''
+            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
+            bindings: {}
+          - x: 620
+            'y': 470
+            opacity: 1
+            tint: 16777215
+            scale:
+              x: 0.24
+              'y': 0.24
             rotation: 0
             uid: 935bG92jh6N7KL
             exts: {}
@@ -324,85 +1915,480 @@ assets:
             customSize: !<tag:yaml.org,2002:js/undefined> ''
             customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
             bindings: {}
-          - x: 349
-            'y': 262.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 3
-              'y': 3
-            rotation: 0
-            uid: t9nbmTDkF2jBcH
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 871
-            'y': 275.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 3
-              'y': 3
-            rotation: 0
-            uid: w8fWWT44jC8K5k
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 348
-            'y': 240.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: 6qgjcmcFhBGbgf
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 580
-            'y': 87.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: mL6k7CLmgTt5T3
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
-          - x: 861
-            'y': 252.5
-            opacity: 1
-            tint: 16777215
-            scale:
-              x: 1
-              'y': 1
-            rotation: 0
-            uid: rGt8LKMjKwBzgh
-            exts: {}
-            customProperties: {}
-            customText: !<tag:yaml.org,2002:js/undefined> ''
-            customSize: !<tag:yaml.org,2002:js/undefined> ''
-            customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
-            bindings: {}
         tiles: []
         extends: {}
-        lastmod: 1793198550097
-        events: []
+        lastmod: 1793400000000
+        events:
+          - eventKey: OnRoomStart
+            code: |-
+              // ===== BDS: gedeelde helper (instellingen, geluid, overgangen, knoppen) =====
+              // Staat in elke kamer, maar wordt maar één keer uitgevoerd.
+              if (!(window as any).BDS) {
+                const KEY = 'bobdescholier.v1';
+                const S: any = {
+                  muziek: 0.6,      // 0..1
+                  sfx: 0.8,         // 0..1
+                  demp: false,      // alles dempen
+                  timer: true,      // tijd tonen in het level
+                  hints: true,      // besturingstips tonen in het level
+                  moeilijk: 1,      // 0 = makkelijk, 1 = normaal, 2 = moeilijk
+                  best: {}          // beste tijd per level
+                };
+                try {
+                  const raw = localStorage.getItem(KEY);
+                  if (raw) {
+                    Object.assign(S, JSON.parse(raw));
+                  }
+                } catch (e) { /* geen opslag beschikbaar */ }
+
+                const B: any = { S: S, fade: null };
+                B.save = () => {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify(S));
+                  } catch (e) { /* negeren */ }
+                };
+                B.wis = () => {
+                  S.best = {};
+                  B.save();
+                };
+                B.moeilijkNaam = ['Makkelijk', 'Normaal', 'Moeilijk'];
+
+                // ---------- Geluid (met WebAudio zelf gemaakt) ----------
+                let ctx: any = null;
+                let mGain: any = null;
+                let sGain: any = null;
+                let timer: any = null;
+                let stap = 0;
+                let volgende = 0;
+                let huidig = '';
+                const nootHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+                B.pas = () => {
+                  if (!ctx) {
+                    return;
+                  }
+                  mGain.gain.value = S.demp ? 0 : S.muziek * 0.30;
+                  sGain.gain.value = S.demp ? 0 : S.sfx * 0.55;
+                };
+                B.unlock = () => {
+                  try {
+                    if (!ctx) {
+                      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+                      if (!AC) {
+                        return;
+                      }
+                      ctx = new AC();
+                      mGain = ctx.createGain();
+                      sGain = ctx.createGain();
+                      mGain.connect(ctx.destination);
+                      sGain.connect(ctx.destination);
+                      B.pas();
+                      if (huidig) {
+                        const h = huidig;
+                        huidig = '';
+                        B.muziek(h);
+                      }
+                    }
+                    if (ctx.state === 'suspended') {
+                      ctx.resume();
+                    }
+                  } catch (e) { /* geen geluid */ }
+                };
+                const toon = (dest: any, f: number, t: number, d: number, type: string, v: number, naar?: number) => {
+                  const o = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  o.type = type;
+                  o.frequency.setValueAtTime(f, t);
+                  if (naar) {
+                    o.frequency.exponentialRampToValueAtTime(naar, t + d);
+                  }
+                  g.gain.setValueAtTime(0.0001, t);
+                  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                  o.connect(g);
+                  g.connect(dest);
+                  o.start(t);
+                  o.stop(t + d + 0.03);
+                };
+                const SFX: any = {
+                  klik: [[520, 0, 0.07, 'square', 0.5]],
+                  hover: [[880, 0, 0.04, 'triangle', 0.25]],
+                  tik: [[700, 0, 0.03, 'triangle', 0.3]],
+                  deur: [[330, 0, 0.12, 'triangle', 0.6, 200], [180, 0.1, 0.15, 'square', 0.3]],
+                  toets: [[660, 0, 0.09, 'square', 0.4], [880, 0.08, 0.09, 'square', 0.4], [1320, 0.16, 0.16, 'square', 0.4]],
+                  verstop: [[400, 0, 0.08, 'triangle', 0.5, 250]],
+                  betrapt: [[420, 0, 0.7, 'sawtooth', 0.55, 70], [210, 0.05, 0.6, 'square', 0.3, 50]],
+                  win: [[523, 0, 0.12, 'square', 0.4], [659, 0.12, 0.12, 'square', 0.4], [784, 0.24, 0.12, 'square', 0.4], [1047, 0.36, 0.35, 'square', 0.45]],
+                  nee: [[200, 0, 0.12, 'square', 0.45], [160, 0.13, 0.18, 'square', 0.45]]
+                };
+                B.sfx = (naam: string) => {
+                  try {
+                    if (!ctx || S.demp || S.sfx <= 0) {
+                      return;
+                    }
+                    const t0 = ctx.currentTime + 0.01;
+                    for (const n of SFX[naam] || []) {
+                      toon(sGain, n[0], t0 + n[1], n[2], n[3], n[4], n[5]);
+                    }
+                  } catch (e) { /* negeren */ }
+                };
+
+                // Muziek: twee korte lusjes. 'menu' is vrolijk, 'sluip' is stiller en spannender.
+                const TRACKS: any = {
+                  menu: {
+                    tempo: 0.27,
+                    melodie: [76, 0, 79, 76, 72, 0, 79, 0, 74, 0, 71, 74, 79, 0, 74, 0,
+                      72, 0, 76, 72, 69, 0, 76, 0, 77, 0, 72, 69, 72, 0, 0, 0],
+                    bas: [48, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+                      45, 0, 0, 0, 52, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0],
+                    golf: 'triangle', basGolf: 'square'
+                  },
+                  sluip: {
+                    tempo: 0.24,
+                    melodie: [0, 0, 0, 0, 0, 0, 81, 0, 0, 0, 0, 0, 76, 0, 0, 0,
+                      0, 0, 0, 0, 0, 0, 79, 0, 0, 0, 77, 0, 0, 0, 0, 0],
+                    bas: [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 46, 0, 43, 0,
+                      45, 0, 45, 0, 48, 0, 45, 0, 41, 0, 41, 0, 44, 0, 41, 0],
+                    golf: 'sine', basGolf: 'triangle'
+                  }
+                };
+                const speel = () => {
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  const tr = TRACKS[huidig];
+                  while (volgende < ctx.currentTime + 0.4) {
+                    const i = stap % tr.melodie.length;
+                    if (tr.melodie[i]) {
+                      toon(mGain, nootHz(tr.melodie[i]), volgende, tr.tempo * 1.4, tr.golf, 0.35);
+                    }
+                    if (tr.bas[i]) {
+                      toon(mGain, nootHz(tr.bas[i]), volgende, tr.tempo * 1.6, tr.basGolf, 0.4);
+                    }
+                    stap += 1;
+                    volgende += tr.tempo;
+                  }
+                };
+                B.muziek = (naam: string) => {
+                  if (naam === huidig) {
+                    return;
+                  }
+                  huidig = naam || '';
+                  if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                  }
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  stap = 0;
+                  volgende = ctx.currentTime + 0.1;
+                  timer = setInterval(speel, 80);
+                };
+                window.addEventListener('pointerdown', B.unlock);
+                window.addEventListener('keydown', B.unlock);
+
+                // ---------- Overgangen tussen kamers ----------
+                B.begin = (room: any) => {
+                  room.sortableChildren = true;
+                  const g = new PIXI.Graphics();
+                  g.beginFill(0x1a1020);
+                  g.drawRect(0, 0, 1280, 720);
+                  g.endFill();
+                  g.zIndex = 99999;
+                  g.alpha = 1;
+                  room.addChild(g);
+                  B.fade = { g: g, richting: -1, naar: '' };
+                };
+                B.ga = (naam: string) => {
+                  if (!B.fade || B.fade.naar) {
+                    return;
+                  }
+                  B.fade.naar = naam;
+                  B.fade.richting = 1;
+                };
+                B.tik = (dt: number) => {
+                  const f = B.fade;
+                  if (!f) {
+                    return;
+                  }
+                  if (f.richting < 0) {
+                    f.g.alpha = Math.max(0, f.g.alpha - dt * 3.5);
+                  } else if (f.richting > 0) {
+                    f.g.alpha = Math.min(1, f.g.alpha + dt * 4.5);
+                    if (f.g.alpha >= 1 && f.naar) {
+                      const n = f.naar;
+                      f.naar = '';
+                      f.richting = 0;
+                      rooms.switch(n);
+                    }
+                  }
+                };
+
+                // ---------- Knoppen en tekst ----------
+                B.stijl = (grootte: number, kleur?: number, rand?: number) => ({
+                  fontFamily: "'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
+                  fontSize: grootte,
+                  fontWeight: 'bold',
+                  fill: kleur === undefined ? 0xfff4d6 : kleur,
+                  stroke: rand === undefined ? 0x4a2c14 : rand,
+                  strokeThickness: Math.max(3, Math.round(grootte / 6)),
+                  lineJoin: 'round'
+                });
+                B.tekst = (room: any, tekst: string, x: number, y: number, grootte: number, kleur?: number, rand?: number, anker?: number) => {
+                  const t = new PIXI.Text(tekst, B.stijl(grootte, kleur, rand));
+                  t.anchor.set(anker === undefined ? 0.5 : anker, 0.5);
+                  t.x = x;
+                  t.y = y;
+                  room.addChild(t);
+                  return t;
+                };
+                // Houten knop in pixel-stijl. Teken-stand: 0 normaal, 1 hover/gekozen, 2 ingedrukt
+                B.paneel = (g: any, w: number, h: number, stand: number, uit?: boolean) => {
+                  g.clear();
+                  const body = uit ? 0x8a8a8a : [0xb87a45, 0xd9a05a, 0x9a6234][stand];
+                  const licht = uit ? 0xa8a8a8 : [0xd9a066, 0xf2c37e, 0xb87a45][stand];
+                  const donker = uit ? 0x606060 : [0x8d5a2e, 0xa8702f, 0x6b4020][stand];
+                  g.beginFill(0x000000, 0.28);
+                  g.drawRect(5, 7, w, h);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, w, h);
+                  g.endFill();
+                  g.beginFill(body);
+                  g.drawRect(4, 4, w - 8, h - 8);
+                  g.endFill();
+                  g.beginFill(licht);
+                  g.drawRect(4, 4, w - 8, 5);
+                  g.endFill();
+                  g.beginFill(donker);
+                  g.drawRect(4, h - 9, w - 8, 5);
+                  g.endFill();
+                  // hoekjes weghalen voor een "pixel"-uitstraling
+                  g.beginFill(0x000000, 0);
+                  g.endFill();
+                  if (stand === 1 && !uit) {
+                    g.lineStyle(3, 0xffe27a, 1);
+                    g.drawRect(-3, -3, w + 6, h + 6);
+                    g.lineStyle(0);
+                  }
+                };
+                B.knop = (room: any, tekst: string, x: number, y: number, w: number, h: number, klik: any, grootte?: number) => {
+                  const c: any = new PIXI.Container();
+                  const g = new PIXI.Graphics();
+                  c.addChild(g);
+                  const t = new PIXI.Text(tekst, B.stijl(grootte || 30));
+                  t.anchor.set(0.5);
+                  t.x = w / 2;
+                  t.y = h / 2 - 2;
+                  c.addChild(t);
+                  c.pivot.set(w / 2, h / 2);
+                  c.x = x;
+                  c.y = y;
+                  c.w = w;
+                  c.h = h;
+                  c.stand = 0;
+                  c.hover = false;
+                  c.klik = klik;
+                  c.onHover = null;
+                  c.uit = false;
+                  c.t = t;
+                  c.teken = (s: number) => {
+                    c.stand = s;
+                    B.paneel(g, w, h, s, c.uit);
+                    t.y = h / 2 - 2 + (s === 2 ? 3 : 0);
+                    c.scale.set(s === 1 ? 1.04 : 1);
+                  };
+                  c.teken(0);
+                  c.eventMode = 'static';
+                  c.interactive = true;
+                  c.cursor = 'pointer';
+                  c.on('pointerover', () => {
+                    c.hover = true;
+                    if (c.stand !== 1) {
+                      B.sfx('hover');
+                    }
+                    c.teken(1);
+                    if (c.onHover) {
+                      c.onHover();
+                    }
+                  });
+                  c.on('pointerout', () => {
+                    c.hover = false;
+                    c.teken(0);
+                  });
+                  c.on('pointerdown', () => c.teken(2));
+                  c.on('pointerupoutside', () => c.teken(0));
+                  c.on('pointertap', () => {
+                    c.teken(1);
+                    klik();
+                  });
+                  room.addChild(c);
+                  return c;
+                };
+
+                (window as any).BDS = B;
+              }
+              const BDS: any = (window as any).BDS;
+              BDS.begin(this);
+              BDS.muziek('menu');
+
+              const HUB: any = { blokken: [], zones: [], tijd: 0, prompt: null, actief: null };
+              (window as any).HUB = HUB;
+
+              const kader = (c: any) => {
+                const w = Math.abs(c.width);
+                const h = Math.abs(c.height);
+                return { l: c.x - c.anchor.x * w, t: c.y - c.anchor.y * h, w: w, h: h };
+              };
+              HUB.overlapt = (a: any, b: any) =>
+                a.l < b.l + b.w && a.l + a.w > b.l && a.t < b.t + b.h && a.t + a.h > b.t;
+              HUB.raakt = (r: any) => {
+                if (r.l < 8 || r.l + r.w > 1272) {
+                  return true;
+                }
+                for (const b of HUB.blokken) {
+                  if (HUB.overlapt(r, b)) {
+                    return true;
+                  }
+                }
+                return false;
+              };
+
+              for (const b of templates.list['hub_blok']) {
+                HUB.blokken.push(kader(b));
+                b.visible = false;
+              }
+              const defs = [
+                { sjabloon: 'hub_zone_levels', label: 'Levels', kamer: 'Levels' },
+                { sjabloon: 'hub_zone_opties', label: 'Opties', kamer: 'Options' },
+                { sjabloon: 'hub_zone_menu', label: 'Hoofdmenu', kamer: 'HomeRoom' }
+              ];
+              for (const d of defs) {
+                for (const z of templates.list[d.sjabloon]) {
+                  HUB.zones.push({ box: kader(z), label: d.label, kamer: d.kamer });
+                  z.visible = false;
+                }
+              }
+
+              // Bordje met de naam van de plek (linksboven)
+              const bord: any = new PIXI.Container();
+              const bg = new PIXI.Graphics();
+              BDS.paneel(bg, 230, 52, 0);
+              bord.addChild(bg);
+              const bt = new PIXI.Text('Schoolplein', BDS.stijl(26));
+              bt.anchor.set(0.5);
+              bt.x = 115;
+              bt.y = 25;
+              bord.addChild(bt);
+              bord.x = 24;
+              bord.y = 20;
+              bord.zIndex = 9000;
+              this.addChild(bord);
+
+              // "Druk op E"-bubbel boven Bob
+              const pr: any = new PIXI.Container();
+              pr.zIndex = 9500;
+              pr.visible = false;
+              const pg = new PIXI.Graphics();
+              pr.addChild(pg);
+              const pk = new PIXI.Text('E', BDS.stijl(24, 0x3a2210, 0xfff4d6));
+              pk.anchor.set(0.5);
+              pr.addChild(pk);
+              const pl = new PIXI.Text('', BDS.stijl(24));
+              pl.anchor.set(0, 0.5);
+              pr.addChild(pl);
+              this.addChild(pr);
+              HUB.prompt = pr;
+              HUB.promptTekst = pl;
+              HUB.promptGfx = pg;
+              HUB.promptKey = pk;
+              HUB.laatsteLabel = '';
+
+              HUB.hint = BDS.tekst(this, 'WASD of pijltjes: lopen   •   E: openen   •   Esc: hoofdmenu', 640, 690, 20, 0xffffff, 0x2a3a20);
+              HUB.hint.zIndex = 9000;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              const BDS: any = (window as any).BDS;
+              const HUB: any = (window as any).HUB;
+              if (!HUB) {
+                return;
+              }
+              BDS.tik(u.time);
+              HUB.tijd += u.time;
+
+              if (actions.Terug.pressed) {
+                BDS.sfx('klik');
+                BDS.ga('HomeRoom');
+              }
+              if (HUB.hint) {
+                HUB.hint.alpha = HUB.tijd > 9 ? Math.max(0, 1 - (HUB.tijd - 9)) : 1;
+              }
+
+              const bob: any = templates.list['speler'][0];
+              if (!bob) {
+                return;
+              }
+              const bw = 188 * bob.s0;
+              const bh = 415 * bob.s0;
+              const voeten = { l: bob.x + bw * 0.15, t: bob.y + bh - 16, w: bw * 0.7, h: 14 };
+              let actief: any = null;
+              for (const z of HUB.zones) {
+                if (HUB.overlapt(voeten, z.box)) {
+                  actief = z;
+                }
+              }
+              const pr = HUB.prompt;
+              if (actief) {
+                if (HUB.laatsteLabel !== actief.label) {
+                  HUB.laatsteLabel = actief.label;
+                  HUB.promptTekst.text = actief.label;
+                  const tw = HUB.promptTekst.width;
+                  const g = HUB.promptGfx;
+                  g.clear();
+                  g.beginFill(0x000000, 0.35);
+                  g.drawRect(4, 6, tw + 76, 46);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, tw + 76, 46);
+                  g.endFill();
+                  g.beginFill(0xb87a45);
+                  g.drawRect(3, 3, tw + 70, 40);
+                  g.endFill();
+                  g.beginFill(0xfff4d6);
+                  g.drawRect(8, 8, 30, 30);
+                  g.endFill();
+                  g.lineStyle(2, 0x3a2210);
+                  g.drawRect(8, 8, 30, 30);
+                  g.lineStyle(0);
+                  HUB.promptKey.x = 23;
+                  HUB.promptKey.y = 22;
+                  HUB.promptTekst.x = 48;
+                  HUB.promptTekst.y = 23;
+                }
+                pr.visible = true;
+                pr.x = bob.x + bw / 2 - (HUB.promptTekst.width + 76) / 2;
+                pr.y = bob.y - 46 + Math.sin(HUB.tijd * 6) * 2;
+                if (actions.Actie.pressed) {
+                  BDS.sfx('deur');
+                  BDS.ga(actief.kamer);
+                }
+              } else {
+                pr.visible = false;
+              }
+            arguments: {}
+            lib: core
+          - eventKey: OnRoomEnd
+            code: |-
+              (window as any).L1 = null;
+              (window as any).HUB = null;
+              (window as any).HOME = null;
+              (window as any).LV = null;
+              (window as any).OP = null;
+            arguments: {}
+            lib: core
         behaviors: []
         extendTypes: ''
         uid: 9q796tHJ48zJ7G
@@ -915,6 +2901,317 @@ assets:
         events:
           - eventKey: OnRoomStart
             code: |-
+              // ===== BDS: gedeelde helper (instellingen, geluid, overgangen, knoppen) =====
+              // Staat in elke kamer, maar wordt maar één keer uitgevoerd.
+              if (!(window as any).BDS) {
+                const KEY = 'bobdescholier.v1';
+                const S: any = {
+                  muziek: 0.6,      // 0..1
+                  sfx: 0.8,         // 0..1
+                  demp: false,      // alles dempen
+                  timer: true,      // tijd tonen in het level
+                  hints: true,      // besturingstips tonen in het level
+                  moeilijk: 1,      // 0 = makkelijk, 1 = normaal, 2 = moeilijk
+                  best: {}          // beste tijd per level
+                };
+                try {
+                  const raw = localStorage.getItem(KEY);
+                  if (raw) {
+                    Object.assign(S, JSON.parse(raw));
+                  }
+                } catch (e) { /* geen opslag beschikbaar */ }
+
+                const B: any = { S: S, fade: null };
+                B.save = () => {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify(S));
+                  } catch (e) { /* negeren */ }
+                };
+                B.wis = () => {
+                  S.best = {};
+                  B.save();
+                };
+                B.moeilijkNaam = ['Makkelijk', 'Normaal', 'Moeilijk'];
+
+                // ---------- Geluid (met WebAudio zelf gemaakt) ----------
+                let ctx: any = null;
+                let mGain: any = null;
+                let sGain: any = null;
+                let timer: any = null;
+                let stap = 0;
+                let volgende = 0;
+                let huidig = '';
+                const nootHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+                B.pas = () => {
+                  if (!ctx) {
+                    return;
+                  }
+                  mGain.gain.value = S.demp ? 0 : S.muziek * 0.30;
+                  sGain.gain.value = S.demp ? 0 : S.sfx * 0.55;
+                };
+                B.unlock = () => {
+                  try {
+                    if (!ctx) {
+                      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+                      if (!AC) {
+                        return;
+                      }
+                      ctx = new AC();
+                      mGain = ctx.createGain();
+                      sGain = ctx.createGain();
+                      mGain.connect(ctx.destination);
+                      sGain.connect(ctx.destination);
+                      B.pas();
+                      if (huidig) {
+                        const h = huidig;
+                        huidig = '';
+                        B.muziek(h);
+                      }
+                    }
+                    if (ctx.state === 'suspended') {
+                      ctx.resume();
+                    }
+                  } catch (e) { /* geen geluid */ }
+                };
+                const toon = (dest: any, f: number, t: number, d: number, type: string, v: number, naar?: number) => {
+                  const o = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  o.type = type;
+                  o.frequency.setValueAtTime(f, t);
+                  if (naar) {
+                    o.frequency.exponentialRampToValueAtTime(naar, t + d);
+                  }
+                  g.gain.setValueAtTime(0.0001, t);
+                  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                  o.connect(g);
+                  g.connect(dest);
+                  o.start(t);
+                  o.stop(t + d + 0.03);
+                };
+                const SFX: any = {
+                  klik: [[520, 0, 0.07, 'square', 0.5]],
+                  hover: [[880, 0, 0.04, 'triangle', 0.25]],
+                  tik: [[700, 0, 0.03, 'triangle', 0.3]],
+                  deur: [[330, 0, 0.12, 'triangle', 0.6, 200], [180, 0.1, 0.15, 'square', 0.3]],
+                  toets: [[660, 0, 0.09, 'square', 0.4], [880, 0.08, 0.09, 'square', 0.4], [1320, 0.16, 0.16, 'square', 0.4]],
+                  verstop: [[400, 0, 0.08, 'triangle', 0.5, 250]],
+                  betrapt: [[420, 0, 0.7, 'sawtooth', 0.55, 70], [210, 0.05, 0.6, 'square', 0.3, 50]],
+                  win: [[523, 0, 0.12, 'square', 0.4], [659, 0.12, 0.12, 'square', 0.4], [784, 0.24, 0.12, 'square', 0.4], [1047, 0.36, 0.35, 'square', 0.45]],
+                  nee: [[200, 0, 0.12, 'square', 0.45], [160, 0.13, 0.18, 'square', 0.45]]
+                };
+                B.sfx = (naam: string) => {
+                  try {
+                    if (!ctx || S.demp || S.sfx <= 0) {
+                      return;
+                    }
+                    const t0 = ctx.currentTime + 0.01;
+                    for (const n of SFX[naam] || []) {
+                      toon(sGain, n[0], t0 + n[1], n[2], n[3], n[4], n[5]);
+                    }
+                  } catch (e) { /* negeren */ }
+                };
+
+                // Muziek: twee korte lusjes. 'menu' is vrolijk, 'sluip' is stiller en spannender.
+                const TRACKS: any = {
+                  menu: {
+                    tempo: 0.27,
+                    melodie: [76, 0, 79, 76, 72, 0, 79, 0, 74, 0, 71, 74, 79, 0, 74, 0,
+                      72, 0, 76, 72, 69, 0, 76, 0, 77, 0, 72, 69, 72, 0, 0, 0],
+                    bas: [48, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+                      45, 0, 0, 0, 52, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0],
+                    golf: 'triangle', basGolf: 'square'
+                  },
+                  sluip: {
+                    tempo: 0.24,
+                    melodie: [0, 0, 0, 0, 0, 0, 81, 0, 0, 0, 0, 0, 76, 0, 0, 0,
+                      0, 0, 0, 0, 0, 0, 79, 0, 0, 0, 77, 0, 0, 0, 0, 0],
+                    bas: [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 46, 0, 43, 0,
+                      45, 0, 45, 0, 48, 0, 45, 0, 41, 0, 41, 0, 44, 0, 41, 0],
+                    golf: 'sine', basGolf: 'triangle'
+                  }
+                };
+                const speel = () => {
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  const tr = TRACKS[huidig];
+                  while (volgende < ctx.currentTime + 0.4) {
+                    const i = stap % tr.melodie.length;
+                    if (tr.melodie[i]) {
+                      toon(mGain, nootHz(tr.melodie[i]), volgende, tr.tempo * 1.4, tr.golf, 0.35);
+                    }
+                    if (tr.bas[i]) {
+                      toon(mGain, nootHz(tr.bas[i]), volgende, tr.tempo * 1.6, tr.basGolf, 0.4);
+                    }
+                    stap += 1;
+                    volgende += tr.tempo;
+                  }
+                };
+                B.muziek = (naam: string) => {
+                  if (naam === huidig) {
+                    return;
+                  }
+                  huidig = naam || '';
+                  if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                  }
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  stap = 0;
+                  volgende = ctx.currentTime + 0.1;
+                  timer = setInterval(speel, 80);
+                };
+                window.addEventListener('pointerdown', B.unlock);
+                window.addEventListener('keydown', B.unlock);
+
+                // ---------- Overgangen tussen kamers ----------
+                B.begin = (room: any) => {
+                  room.sortableChildren = true;
+                  const g = new PIXI.Graphics();
+                  g.beginFill(0x1a1020);
+                  g.drawRect(0, 0, 1280, 720);
+                  g.endFill();
+                  g.zIndex = 99999;
+                  g.alpha = 1;
+                  room.addChild(g);
+                  B.fade = { g: g, richting: -1, naar: '' };
+                };
+                B.ga = (naam: string) => {
+                  if (!B.fade || B.fade.naar) {
+                    return;
+                  }
+                  B.fade.naar = naam;
+                  B.fade.richting = 1;
+                };
+                B.tik = (dt: number) => {
+                  const f = B.fade;
+                  if (!f) {
+                    return;
+                  }
+                  if (f.richting < 0) {
+                    f.g.alpha = Math.max(0, f.g.alpha - dt * 3.5);
+                  } else if (f.richting > 0) {
+                    f.g.alpha = Math.min(1, f.g.alpha + dt * 4.5);
+                    if (f.g.alpha >= 1 && f.naar) {
+                      const n = f.naar;
+                      f.naar = '';
+                      f.richting = 0;
+                      rooms.switch(n);
+                    }
+                  }
+                };
+
+                // ---------- Knoppen en tekst ----------
+                B.stijl = (grootte: number, kleur?: number, rand?: number) => ({
+                  fontFamily: "'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
+                  fontSize: grootte,
+                  fontWeight: 'bold',
+                  fill: kleur === undefined ? 0xfff4d6 : kleur,
+                  stroke: rand === undefined ? 0x4a2c14 : rand,
+                  strokeThickness: Math.max(3, Math.round(grootte / 6)),
+                  lineJoin: 'round'
+                });
+                B.tekst = (room: any, tekst: string, x: number, y: number, grootte: number, kleur?: number, rand?: number, anker?: number) => {
+                  const t = new PIXI.Text(tekst, B.stijl(grootte, kleur, rand));
+                  t.anchor.set(anker === undefined ? 0.5 : anker, 0.5);
+                  t.x = x;
+                  t.y = y;
+                  room.addChild(t);
+                  return t;
+                };
+                // Houten knop in pixel-stijl. Teken-stand: 0 normaal, 1 hover/gekozen, 2 ingedrukt
+                B.paneel = (g: any, w: number, h: number, stand: number, uit?: boolean) => {
+                  g.clear();
+                  const body = uit ? 0x8a8a8a : [0xb87a45, 0xd9a05a, 0x9a6234][stand];
+                  const licht = uit ? 0xa8a8a8 : [0xd9a066, 0xf2c37e, 0xb87a45][stand];
+                  const donker = uit ? 0x606060 : [0x8d5a2e, 0xa8702f, 0x6b4020][stand];
+                  g.beginFill(0x000000, 0.28);
+                  g.drawRect(5, 7, w, h);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, w, h);
+                  g.endFill();
+                  g.beginFill(body);
+                  g.drawRect(4, 4, w - 8, h - 8);
+                  g.endFill();
+                  g.beginFill(licht);
+                  g.drawRect(4, 4, w - 8, 5);
+                  g.endFill();
+                  g.beginFill(donker);
+                  g.drawRect(4, h - 9, w - 8, 5);
+                  g.endFill();
+                  // hoekjes weghalen voor een "pixel"-uitstraling
+                  g.beginFill(0x000000, 0);
+                  g.endFill();
+                  if (stand === 1 && !uit) {
+                    g.lineStyle(3, 0xffe27a, 1);
+                    g.drawRect(-3, -3, w + 6, h + 6);
+                    g.lineStyle(0);
+                  }
+                };
+                B.knop = (room: any, tekst: string, x: number, y: number, w: number, h: number, klik: any, grootte?: number) => {
+                  const c: any = new PIXI.Container();
+                  const g = new PIXI.Graphics();
+                  c.addChild(g);
+                  const t = new PIXI.Text(tekst, B.stijl(grootte || 30));
+                  t.anchor.set(0.5);
+                  t.x = w / 2;
+                  t.y = h / 2 - 2;
+                  c.addChild(t);
+                  c.pivot.set(w / 2, h / 2);
+                  c.x = x;
+                  c.y = y;
+                  c.w = w;
+                  c.h = h;
+                  c.stand = 0;
+                  c.hover = false;
+                  c.klik = klik;
+                  c.onHover = null;
+                  c.uit = false;
+                  c.t = t;
+                  c.teken = (s: number) => {
+                    c.stand = s;
+                    B.paneel(g, w, h, s, c.uit);
+                    t.y = h / 2 - 2 + (s === 2 ? 3 : 0);
+                    c.scale.set(s === 1 ? 1.04 : 1);
+                  };
+                  c.teken(0);
+                  c.eventMode = 'static';
+                  c.interactive = true;
+                  c.cursor = 'pointer';
+                  c.on('pointerover', () => {
+                    c.hover = true;
+                    if (c.stand !== 1) {
+                      B.sfx('hover');
+                    }
+                    c.teken(1);
+                    if (c.onHover) {
+                      c.onHover();
+                    }
+                  });
+                  c.on('pointerout', () => {
+                    c.hover = false;
+                    c.teken(0);
+                  });
+                  c.on('pointerdown', () => c.teken(2));
+                  c.on('pointerupoutside', () => c.teken(0));
+                  c.on('pointertap', () => {
+                    c.teken(1);
+                    klik();
+                  });
+                  room.addChild(c);
+                  return c;
+                };
+
+                (window as any).BDS = B;
+              }
+              const BDS: any = (window as any).BDS;
+              BDS.begin(this);
+              BDS.muziek('sluip');
               // ===== Level 1: gedeelde spel-logica =====
               // Alle objecten in deze kamer gebruiken het object L1 hieronder.
               const L: any = {
@@ -929,18 +3226,18 @@ assets:
               (window as any).L1 = L;
 
               // Rechthoek (links, boven, breedte, hoogte) van een kopie, rekening houdend met de as (anchor)
-              L.box = (c) => {
+              L.box = (c: any) => {
                 const w = Math.abs(c.width), h = Math.abs(c.height);
                 return { l: c.x - c.anchor.x * w, t: c.y - c.anchor.y * h, w: w, h: h };
               };
               // Bob zijn lichaam (de afbeelding heeft veel lege ruimte rondom)
-              L.spelerBox = (p) => {
+              L.spelerBox = (p: any) => {
                 const s = Math.abs(p.scale.y);
                 return { l: p.x, t: p.y, w: 188 * s, h: 415 * s };
               };
-              L.overlapt = (a, b) =>
+              L.overlapt = (a: any, b: any) =>
                 a.l < b.l + b.w && a.l + a.w > b.l && a.t < b.t + b.h && a.t + a.h > b.t;
-              L.raaktMuur = (box) => {
+              L.raaktMuur = (box: any) => {
                 for (const m of templates.list['muur']) {
                   if (!m.kill && L.overlapt(box, L.box(m))) {
                     return true;
@@ -949,7 +3246,7 @@ assets:
                 return false;
               };
               // Bovenkant van de vloer net onder (x..x+w) op hoogte y, of null
-              L.vloerOp = (x, w, y) => {
+              L.vloerOp = (x: number, w: number, y: number) => {
                 for (const m of templates.list['muur']) {
                   const b = L.box(m);
                   if (x < b.l + b.w && x + w > b.l && Math.abs(b.t - y) < 1.5) {
@@ -959,7 +3256,7 @@ assets:
                 return null;
               };
               // Eerste vloer onder punt (x, y)
-              L.vloerOnder = (x, y) => {
+              L.vloerOnder = (x: number, y: number) => {
                 let beste = 99999;
                 for (const m of templates.list['muur']) {
                   const b = L.box(m);
@@ -970,7 +3267,7 @@ assets:
                 return beste;
               };
               // Staat er een muur tussen x1 en x2 op hoogte y?
-              L.vrijZicht = (x1, x2, y) => {
+              L.vrijZicht = (x1: number, x2: number, y: number) => {
                 const links = Math.min(x1, x2), rechts = Math.max(x1, x2);
                 for (const m of templates.list['muur']) {
                   const b = L.box(m);
@@ -980,16 +3277,17 @@ assets:
                 }
                 return true;
               };
-              L.meld = (tekst, duur) => {
+              L.meld = (tekst: string, duur: number) => {
                 L.melding = tekst;
                 L.meldingTijd = duur || 2;
               };
-              L.betrapt = (reden) => {
+              L.betrapt = (reden: string) => {
                 if (L.status !== 'spelen') {
                   return;
                 }
                 L.status = 'betrapt';
                 L.statusTijd = 0;
+                BDS.sfx('betrapt');
                 L.groot.text = 'BETRAPT!';
                 L.klein.text = reden + '\nOpnieuw proberen...';
                 L.overlay.visible = true;
@@ -1000,8 +3298,16 @@ assets:
                 }
                 L.status = 'gewonnen';
                 L.statusTijd = 0;
+                BDS.sfx('win');
+                const tijd = Math.round(L.tijd * 10) / 10;
+                const eerder = BDS.S.best['1'];
+                const record = !eerder || tijd < eerder;
+                if (record) {
+                  BDS.S.best['1'] = tijd;
+                  BDS.save();
+                }
                 L.groot.text = 'LEVEL GEHAALD!';
-                L.klein.text = 'Tijd: ' + Math.floor(L.tijd) + ' seconden';
+                L.klein.text = 'Tijd: ' + tijd + ' seconden' + (record ? '\nNieuw record!' : '\nBeste tijd: ' + eerder + ' seconden');
                 L.overlay.visible = true;
               };
 
@@ -1068,17 +3374,20 @@ assets:
 
               this.sortableChildren = true;
               L.meld('Pak alle ' + L.totaal + ' toetsen en ontsnap via de groene deur!', 4);
+              L.hulp.visible = !!BDS.S.hints;
             arguments: {}
             lib: core
           - eventKey: OnStep
             code: |-
+              const BDS: any = (window as any).BDS;
               const L = (window as any).L1;
               if (!L) {
                 return;
               }
+              BDS.tik(u.time);
 
               if (actions.Terug.pressed) {
-                rooms.switch('Levels');
+                BDS.ga('Levels');
                 return;
               }
 
@@ -1087,16 +3396,14 @@ assets:
               } else {
                 L.statusTijd += u.time;
                 if (L.status === 'betrapt' && L.statusTijd > 1.8) {
-                  rooms.switch('Level1');
-                  return;
+                  BDS.ga('Level1');
                 }
                 if (L.status === 'gewonnen' && L.statusTijd > 3) {
-                  rooms.switch('Levels');
-                  return;
+                  BDS.ga('Levels');
                 }
               }
 
-              L.hud.text = 'Tijd: ' + Math.floor(L.tijd) + '    Toetsen: ' + L.toetsen + '/' + L.totaal;
+              L.hud.text = (BDS.S.timer ? 'Tijd: ' + Math.floor(L.tijd) + '    ' : '') + 'Toetsen: ' + L.toetsen + '/' + L.totaal;
 
               if (L.meldingTijd > 0) {
                 L.meldingTijd -= u.time;
@@ -1105,7 +3412,7 @@ assets:
                 L.hulp.visible = false;
               } else {
                 L.meldTekst.visible = false;
-                L.hulp.visible = true;
+                L.hulp.visible = !!BDS.S.hints;
               }
 
               // Lichtbundels tekenen
@@ -1142,6 +3449,10 @@ assets:
           - eventKey: OnRoomEnd
             code: |-
               (window as any).L1 = null;
+              (window as any).HUB = null;
+              (window as any).HOME = null;
+              (window as any).LV = null;
+              (window as any).OP = null;
             arguments: {}
             lib: core
         behaviors: []
@@ -1166,19 +3477,19 @@ assets:
         restrictMinY: 0
         isUi: false
         name: Options
-        backgroundColor: '#87553A'
+        backgroundColor: '#b87c46'
         follow: -1
         backgrounds: []
         copies:
-          - x: 435
-            'y': 175
+          - x: 0
+            'y': 0
             opacity: 1
             tint: 16777215
             scale:
-              x: 4.75650664
-              'y': 11.07362107
+              x: 1
+              'y': 1
             rotation: 0
-            uid: h6Fbz8zcnPWQ8r
+            uid: T2sBgoptiesZ
             exts: {}
             customProperties: {}
             customText: !<tag:yaml.org,2002:js/undefined> ''
@@ -1187,8 +3498,648 @@ assets:
             bindings: {}
         tiles: []
         extends: {}
-        lastmod: 1793199337688
-        events: []
+        lastmod: 1793400000000
+        events:
+          - eventKey: OnRoomStart
+            code: |-
+              // ===== BDS: gedeelde helper (instellingen, geluid, overgangen, knoppen) =====
+              // Staat in elke kamer, maar wordt maar één keer uitgevoerd.
+              if (!(window as any).BDS) {
+                const KEY = 'bobdescholier.v1';
+                const S: any = {
+                  muziek: 0.6,      // 0..1
+                  sfx: 0.8,         // 0..1
+                  demp: false,      // alles dempen
+                  timer: true,      // tijd tonen in het level
+                  hints: true,      // besturingstips tonen in het level
+                  moeilijk: 1,      // 0 = makkelijk, 1 = normaal, 2 = moeilijk
+                  best: {}          // beste tijd per level
+                };
+                try {
+                  const raw = localStorage.getItem(KEY);
+                  if (raw) {
+                    Object.assign(S, JSON.parse(raw));
+                  }
+                } catch (e) { /* geen opslag beschikbaar */ }
+
+                const B: any = { S: S, fade: null };
+                B.save = () => {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify(S));
+                  } catch (e) { /* negeren */ }
+                };
+                B.wis = () => {
+                  S.best = {};
+                  B.save();
+                };
+                B.moeilijkNaam = ['Makkelijk', 'Normaal', 'Moeilijk'];
+
+                // ---------- Geluid (met WebAudio zelf gemaakt) ----------
+                let ctx: any = null;
+                let mGain: any = null;
+                let sGain: any = null;
+                let timer: any = null;
+                let stap = 0;
+                let volgende = 0;
+                let huidig = '';
+                const nootHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+                B.pas = () => {
+                  if (!ctx) {
+                    return;
+                  }
+                  mGain.gain.value = S.demp ? 0 : S.muziek * 0.30;
+                  sGain.gain.value = S.demp ? 0 : S.sfx * 0.55;
+                };
+                B.unlock = () => {
+                  try {
+                    if (!ctx) {
+                      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+                      if (!AC) {
+                        return;
+                      }
+                      ctx = new AC();
+                      mGain = ctx.createGain();
+                      sGain = ctx.createGain();
+                      mGain.connect(ctx.destination);
+                      sGain.connect(ctx.destination);
+                      B.pas();
+                      if (huidig) {
+                        const h = huidig;
+                        huidig = '';
+                        B.muziek(h);
+                      }
+                    }
+                    if (ctx.state === 'suspended') {
+                      ctx.resume();
+                    }
+                  } catch (e) { /* geen geluid */ }
+                };
+                const toon = (dest: any, f: number, t: number, d: number, type: string, v: number, naar?: number) => {
+                  const o = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  o.type = type;
+                  o.frequency.setValueAtTime(f, t);
+                  if (naar) {
+                    o.frequency.exponentialRampToValueAtTime(naar, t + d);
+                  }
+                  g.gain.setValueAtTime(0.0001, t);
+                  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+                  o.connect(g);
+                  g.connect(dest);
+                  o.start(t);
+                  o.stop(t + d + 0.03);
+                };
+                const SFX: any = {
+                  klik: [[520, 0, 0.07, 'square', 0.5]],
+                  hover: [[880, 0, 0.04, 'triangle', 0.25]],
+                  tik: [[700, 0, 0.03, 'triangle', 0.3]],
+                  deur: [[330, 0, 0.12, 'triangle', 0.6, 200], [180, 0.1, 0.15, 'square', 0.3]],
+                  toets: [[660, 0, 0.09, 'square', 0.4], [880, 0.08, 0.09, 'square', 0.4], [1320, 0.16, 0.16, 'square', 0.4]],
+                  verstop: [[400, 0, 0.08, 'triangle', 0.5, 250]],
+                  betrapt: [[420, 0, 0.7, 'sawtooth', 0.55, 70], [210, 0.05, 0.6, 'square', 0.3, 50]],
+                  win: [[523, 0, 0.12, 'square', 0.4], [659, 0.12, 0.12, 'square', 0.4], [784, 0.24, 0.12, 'square', 0.4], [1047, 0.36, 0.35, 'square', 0.45]],
+                  nee: [[200, 0, 0.12, 'square', 0.45], [160, 0.13, 0.18, 'square', 0.45]]
+                };
+                B.sfx = (naam: string) => {
+                  try {
+                    if (!ctx || S.demp || S.sfx <= 0) {
+                      return;
+                    }
+                    const t0 = ctx.currentTime + 0.01;
+                    for (const n of SFX[naam] || []) {
+                      toon(sGain, n[0], t0 + n[1], n[2], n[3], n[4], n[5]);
+                    }
+                  } catch (e) { /* negeren */ }
+                };
+
+                // Muziek: twee korte lusjes. 'menu' is vrolijk, 'sluip' is stiller en spannender.
+                const TRACKS: any = {
+                  menu: {
+                    tempo: 0.27,
+                    melodie: [76, 0, 79, 76, 72, 0, 79, 0, 74, 0, 71, 74, 79, 0, 74, 0,
+                      72, 0, 76, 72, 69, 0, 76, 0, 77, 0, 72, 69, 72, 0, 0, 0],
+                    bas: [48, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+                      45, 0, 0, 0, 52, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0],
+                    golf: 'triangle', basGolf: 'square'
+                  },
+                  sluip: {
+                    tempo: 0.24,
+                    melodie: [0, 0, 0, 0, 0, 0, 81, 0, 0, 0, 0, 0, 76, 0, 0, 0,
+                      0, 0, 0, 0, 0, 0, 79, 0, 0, 0, 77, 0, 0, 0, 0, 0],
+                    bas: [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 46, 0, 43, 0,
+                      45, 0, 45, 0, 48, 0, 45, 0, 41, 0, 41, 0, 44, 0, 41, 0],
+                    golf: 'sine', basGolf: 'triangle'
+                  }
+                };
+                const speel = () => {
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  const tr = TRACKS[huidig];
+                  while (volgende < ctx.currentTime + 0.4) {
+                    const i = stap % tr.melodie.length;
+                    if (tr.melodie[i]) {
+                      toon(mGain, nootHz(tr.melodie[i]), volgende, tr.tempo * 1.4, tr.golf, 0.35);
+                    }
+                    if (tr.bas[i]) {
+                      toon(mGain, nootHz(tr.bas[i]), volgende, tr.tempo * 1.6, tr.basGolf, 0.4);
+                    }
+                    stap += 1;
+                    volgende += tr.tempo;
+                  }
+                };
+                B.muziek = (naam: string) => {
+                  if (naam === huidig) {
+                    return;
+                  }
+                  huidig = naam || '';
+                  if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                  }
+                  if (!ctx || !huidig) {
+                    return;
+                  }
+                  stap = 0;
+                  volgende = ctx.currentTime + 0.1;
+                  timer = setInterval(speel, 80);
+                };
+                window.addEventListener('pointerdown', B.unlock);
+                window.addEventListener('keydown', B.unlock);
+
+                // ---------- Overgangen tussen kamers ----------
+                B.begin = (room: any) => {
+                  room.sortableChildren = true;
+                  const g = new PIXI.Graphics();
+                  g.beginFill(0x1a1020);
+                  g.drawRect(0, 0, 1280, 720);
+                  g.endFill();
+                  g.zIndex = 99999;
+                  g.alpha = 1;
+                  room.addChild(g);
+                  B.fade = { g: g, richting: -1, naar: '' };
+                };
+                B.ga = (naam: string) => {
+                  if (!B.fade || B.fade.naar) {
+                    return;
+                  }
+                  B.fade.naar = naam;
+                  B.fade.richting = 1;
+                };
+                B.tik = (dt: number) => {
+                  const f = B.fade;
+                  if (!f) {
+                    return;
+                  }
+                  if (f.richting < 0) {
+                    f.g.alpha = Math.max(0, f.g.alpha - dt * 3.5);
+                  } else if (f.richting > 0) {
+                    f.g.alpha = Math.min(1, f.g.alpha + dt * 4.5);
+                    if (f.g.alpha >= 1 && f.naar) {
+                      const n = f.naar;
+                      f.naar = '';
+                      f.richting = 0;
+                      rooms.switch(n);
+                    }
+                  }
+                };
+
+                // ---------- Knoppen en tekst ----------
+                B.stijl = (grootte: number, kleur?: number, rand?: number) => ({
+                  fontFamily: "'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
+                  fontSize: grootte,
+                  fontWeight: 'bold',
+                  fill: kleur === undefined ? 0xfff4d6 : kleur,
+                  stroke: rand === undefined ? 0x4a2c14 : rand,
+                  strokeThickness: Math.max(3, Math.round(grootte / 6)),
+                  lineJoin: 'round'
+                });
+                B.tekst = (room: any, tekst: string, x: number, y: number, grootte: number, kleur?: number, rand?: number, anker?: number) => {
+                  const t = new PIXI.Text(tekst, B.stijl(grootte, kleur, rand));
+                  t.anchor.set(anker === undefined ? 0.5 : anker, 0.5);
+                  t.x = x;
+                  t.y = y;
+                  room.addChild(t);
+                  return t;
+                };
+                // Houten knop in pixel-stijl. Teken-stand: 0 normaal, 1 hover/gekozen, 2 ingedrukt
+                B.paneel = (g: any, w: number, h: number, stand: number, uit?: boolean) => {
+                  g.clear();
+                  const body = uit ? 0x8a8a8a : [0xb87a45, 0xd9a05a, 0x9a6234][stand];
+                  const licht = uit ? 0xa8a8a8 : [0xd9a066, 0xf2c37e, 0xb87a45][stand];
+                  const donker = uit ? 0x606060 : [0x8d5a2e, 0xa8702f, 0x6b4020][stand];
+                  g.beginFill(0x000000, 0.28);
+                  g.drawRect(5, 7, w, h);
+                  g.endFill();
+                  g.beginFill(0x3a2210);
+                  g.drawRect(0, 0, w, h);
+                  g.endFill();
+                  g.beginFill(body);
+                  g.drawRect(4, 4, w - 8, h - 8);
+                  g.endFill();
+                  g.beginFill(licht);
+                  g.drawRect(4, 4, w - 8, 5);
+                  g.endFill();
+                  g.beginFill(donker);
+                  g.drawRect(4, h - 9, w - 8, 5);
+                  g.endFill();
+                  // hoekjes weghalen voor een "pixel"-uitstraling
+                  g.beginFill(0x000000, 0);
+                  g.endFill();
+                  if (stand === 1 && !uit) {
+                    g.lineStyle(3, 0xffe27a, 1);
+                    g.drawRect(-3, -3, w + 6, h + 6);
+                    g.lineStyle(0);
+                  }
+                };
+                B.knop = (room: any, tekst: string, x: number, y: number, w: number, h: number, klik: any, grootte?: number) => {
+                  const c: any = new PIXI.Container();
+                  const g = new PIXI.Graphics();
+                  c.addChild(g);
+                  const t = new PIXI.Text(tekst, B.stijl(grootte || 30));
+                  t.anchor.set(0.5);
+                  t.x = w / 2;
+                  t.y = h / 2 - 2;
+                  c.addChild(t);
+                  c.pivot.set(w / 2, h / 2);
+                  c.x = x;
+                  c.y = y;
+                  c.w = w;
+                  c.h = h;
+                  c.stand = 0;
+                  c.hover = false;
+                  c.klik = klik;
+                  c.onHover = null;
+                  c.uit = false;
+                  c.t = t;
+                  c.teken = (s: number) => {
+                    c.stand = s;
+                    B.paneel(g, w, h, s, c.uit);
+                    t.y = h / 2 - 2 + (s === 2 ? 3 : 0);
+                    c.scale.set(s === 1 ? 1.04 : 1);
+                  };
+                  c.teken(0);
+                  c.eventMode = 'static';
+                  c.interactive = true;
+                  c.cursor = 'pointer';
+                  c.on('pointerover', () => {
+                    c.hover = true;
+                    if (c.stand !== 1) {
+                      B.sfx('hover');
+                    }
+                    c.teken(1);
+                    if (c.onHover) {
+                      c.onHover();
+                    }
+                  });
+                  c.on('pointerout', () => {
+                    c.hover = false;
+                    c.teken(0);
+                  });
+                  c.on('pointerdown', () => c.teken(2));
+                  c.on('pointerupoutside', () => c.teken(0));
+                  c.on('pointertap', () => {
+                    c.teken(1);
+                    klik();
+                  });
+                  room.addChild(c);
+                  return c;
+                };
+
+                (window as any).BDS = B;
+              }
+              const BDS: any = (window as any).BDS;
+              BDS.begin(this);
+              BDS.muziek('menu');
+
+              const OP: any = { sel: 0, rijen: [], tijd: 0, resetTijd: 0, bericht: null, berichtTijd: 0 };
+              (window as any).OP = OP;
+              const S: any = BDS.S;
+
+              const hand = { fontFamily: "'Comic Sans MS', 'Segoe Print', 'Trebuchet MS', cursive", fontWeight: 'bold', fill: 0x2a3a6a };
+              const tekstOp = (t: string, x: number, y: number, grootte: number, kleur: number, anker: number) => {
+                const tx = new PIXI.Text(t, Object.assign({}, hand, { fontSize: grootte, fill: kleur }));
+                tx.anchor.set(anker, 0.5);
+                tx.x = x;
+                tx.y = y;
+                this.addChild(tx);
+                return tx;
+              };
+
+              // Markeerstift achter de gekozen rij
+              const marker = new PIXI.Graphics();
+              marker.beginFill(0xfff06a, 0.55);
+              marker.drawRect(0, -25, 880, 50);
+              marker.endFill();
+              marker.x = 250;
+              marker.y = 186;
+              this.addChild(marker);
+              OP.marker = marker;
+
+              tekstOp('Instellingen', 640, 100, 54, 0x2a3a6a, 0.5);
+              const streep = new PIXI.Graphics();
+              streep.beginFill(0xd04a4a);
+              streep.drawRect(440, 128, 400, 5);
+              streep.endFill();
+              this.addChild(streep);
+
+              const RIJ0 = 186;
+              const PITCH = 52;
+              const TRX0 = 700;
+              const TRX1 = 1000;
+
+              const maakRij = (label: string) => {
+                const i = OP.rijen.length;
+                const y = RIJ0 + i * PITCH;
+                tekstOp(label, 262, y, 28, 0x2a3a6a, 0);
+                // hele rij is hoverbaar
+                const zone = new PIXI.Graphics();
+                zone.beginFill(0xffffff, 0.001);
+                zone.drawRect(250, y - 25, 420, 50);
+                zone.endFill();
+                zone.eventMode = 'static';
+                zone.interactive = true;
+                zone.on('pointerover', () => {
+                  OP.sel = i;
+                });
+                this.addChild(zone);
+                const rij: any = { y: y, i: i, links: () => {}, rechts: () => {}, actie: () => {}, ververs: () => {} };
+                OP.rijen.push(rij);
+                return rij;
+              };
+
+              const opslaan = () => {
+                BDS.save();
+                BDS.pas();
+              };
+
+              // --- slider ---
+              const maakSlider = (label: string, sleutel: string, klank: string) => {
+                const r = maakRij(label);
+                const spoor: any = new PIXI.Graphics();
+                spoor.x = TRX0;
+                spoor.y = r.y;
+                spoor.eventMode = 'static';
+                spoor.interactive = true;
+                spoor.cursor = 'pointer';
+                spoor.hitArea = new PIXI.Rectangle(-14, -22, TRX1 - TRX0 + 28, 44);
+                this.addChild(spoor);
+                const pct = tekstOp('', 1090, r.y, 26, 0x2a3a6a, 0.5);
+                let sleept = false;
+                const zet = (v: number, geluid: boolean) => {
+                  v = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
+                  if (v !== S[sleutel]) {
+                    S[sleutel] = v;
+                    opslaan();
+                    r.ververs();
+                    if (geluid) {
+                      BDS.sfx(klank);
+                    }
+                  }
+                };
+                r.ververs = () => {
+                  const v = S[sleutel];
+                  const w = TRX1 - TRX0;
+                  spoor.clear();
+                  spoor.beginFill(0x3a2210);
+                  spoor.drawRect(-3, -9, w + 6, 18);
+                  spoor.endFill();
+                  spoor.beginFill(0xd8cdb0);
+                  spoor.drawRect(0, -6, w, 12);
+                  spoor.endFill();
+                  spoor.beginFill(0x4aa84a);
+                  spoor.drawRect(0, -6, w * v, 12);
+                  spoor.endFill();
+                  spoor.beginFill(0x3a2210);
+                  spoor.drawRect(w * v - 12, -19, 24, 38);
+                  spoor.endFill();
+                  spoor.beginFill(0xd9a05a);
+                  spoor.drawRect(w * v - 9, -16, 18, 32);
+                  spoor.endFill();
+                  spoor.beginFill(0xf2c37e);
+                  spoor.drawRect(w * v - 9, -16, 18, 6);
+                  spoor.endFill();
+                  pct.text = Math.round(v * 100) + '%';
+                };
+                const vanEvent = (e: any) => {
+                  const p = spoor.toLocal(e.global);
+                  zet(p.x / (TRX1 - TRX0), true);
+                };
+                spoor.on('pointerdown', (e: any) => {
+                  sleept = true;
+                  OP.sel = r.i;
+                  vanEvent(e);
+                });
+                spoor.on('pointermove', (e: any) => {
+                  if (sleept) {
+                    vanEvent(e);
+                  }
+                });
+                spoor.on('globalpointermove', (e: any) => {
+                  if (sleept) {
+                    vanEvent(e);
+                  }
+                });
+                spoor.on('pointerup', () => {
+                  sleept = false;
+                });
+                spoor.on('pointerupoutside', () => {
+                  sleept = false;
+                });
+                r.links = () => zet(S[sleutel] - 0.1, true);
+                r.rechts = () => zet(S[sleutel] + 0.1, true);
+                r.ververs();
+              };
+
+              // --- aan/uit ---
+              const maakSchakelaar = (label: string, lees: () => boolean, zet: (v: boolean) => void) => {
+                const r = maakRij(label);
+                const vak: any = new PIXI.Graphics();
+                vak.x = TRX0;
+                vak.y = r.y;
+                vak.eventMode = 'static';
+                vak.interactive = true;
+                vak.cursor = 'pointer';
+                vak.hitArea = new PIXI.Rectangle(-4, -26, 200, 52);
+                this.addChild(vak);
+                const tk = tekstOp('', TRX0 + 64, r.y, 26, 0x2a3a6a, 0);
+                r.ververs = () => {
+                  const aan = lees();
+                  vak.clear();
+                  vak.beginFill(0x3a2210);
+                  vak.drawRect(0, -22, 48, 44);
+                  vak.endFill();
+                  vak.beginFill(0xfbf3da);
+                  vak.drawRect(4, -18, 40, 36);
+                  vak.endFill();
+                  if (aan) {
+                    vak.lineStyle(7, 0x3aa84a, 1, 0.5);
+                    vak.moveTo(11, 0);
+                    vak.lineTo(21, 10);
+                    vak.lineTo(39, -11);
+                    vak.lineStyle(0);
+                  }
+                  tk.text = aan ? 'Aan' : 'Uit';
+                };
+                const wissel = () => {
+                  zet(!lees());
+                  opslaan();
+                  r.ververs();
+                  BDS.sfx('klik');
+                };
+                vak.on('pointertap', () => {
+                  OP.sel = r.i;
+                  wissel();
+                });
+                r.actie = wissel;
+                r.links = wissel;
+                r.rechts = wissel;
+                r.ververs();
+                return r;
+              };
+
+              // --- keuzerij (moeilijkheid) ---
+              const maakKeuze = (label: string, namen: string[], sleutel: string) => {
+                const r = maakRij(label);
+                const wijzig = (d: number) => {
+                  S[sleutel] = (S[sleutel] + d + namen.length) % namen.length;
+                  opslaan();
+                  r.ververs();
+                  BDS.sfx('klik');
+                };
+                const kl = BDS.knop(this, '<', TRX0 + 24, r.y, 48, 44, () => wijzig(-1), 26);
+                const kr = BDS.knop(this, '>', TRX1 - 24, r.y, 48, 44, () => wijzig(1), 26);
+                const waarde = tekstOp('', (TRX0 + TRX1) / 2, r.y, 28, 0x2a3a6a, 0.5);
+                kl.onHover = () => {
+                  OP.sel = r.i;
+                };
+                kr.onHover = () => {
+                  OP.sel = r.i;
+                };
+                r.ververs = () => {
+                  waarde.text = namen[S[sleutel]];
+                };
+                r.links = () => wijzig(-1);
+                r.rechts = () => wijzig(1);
+                r.actie = () => wijzig(1);
+                r.ververs();
+              };
+
+              maakSlider('Muziek', 'muziek', 'tik');
+              maakSlider('Geluidseffecten', 'sfx', 'toets');
+              maakSchakelaar('Alles dempen', () => !!S.demp, (v: boolean) => {
+                S.demp = v;
+              });
+              OP.schermRij = maakSchakelaar('Volledig scherm', () => !!(document as any).fullscreenElement, (v: boolean) => {
+                try {
+                  if (v) {
+                    (document.documentElement as any).requestFullscreen();
+                  } else if ((document as any).fullscreenElement) {
+                    (document as any).exitFullscreen();
+                  }
+                } catch (e) { /* kan niet in deze omgeving */ }
+              });
+              maakKeuze('Moeilijkheid', BDS.moeilijkNaam, 'moeilijk');
+              maakSchakelaar('Tijd tonen in level', () => !!S.timer, (v: boolean) => {
+                S.timer = v;
+              });
+              maakSchakelaar('Besturingstips tonen', () => !!S.hints, (v: boolean) => {
+                S.hints = v;
+              });
+
+              // --- voortgang wissen ---
+              {
+                const r = maakRij('Voortgang');
+                const k = BDS.knop(this, 'WIS VOORTGANG', 850, r.y, 300, 46, () => r.actie(), 22);
+                k.onHover = () => {
+                  OP.sel = r.i;
+                };
+                r.actie = () => {
+                  if (OP.resetTijd > 0) {
+                    BDS.wis();
+                    OP.resetTijd = 0;
+                    k.t.text = 'WIS VOORTGANG';
+                    BDS.sfx('verstop');
+                    OP.bericht.text = 'Voortgang gewist.';
+                    OP.berichtTijd = 2.5;
+                  } else {
+                    OP.resetTijd = 3;
+                    k.t.text = 'WEET JE HET ZEKER?';
+                    BDS.sfx('nee');
+                  }
+                };
+                r.knop = k;
+              }
+
+              OP.bericht = tekstOp('', 850, 600, 22, 0xb03030, 0.5);
+              tekstOp('WASD / pijltjes  •  E of spatie = actie  •  Esc = terug', 770, 654, 19, 0x5a6a9a, 0.5);
+              BDS.knop(this, 'TERUG', 340, 642, 190, 56, () => {
+                BDS.sfx('klik');
+                BDS.ga('Main');
+              }, 26);
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              const BDS: any = (window as any).BDS;
+              const OP: any = (window as any).OP;
+              if (!OP) {
+                return;
+              }
+              BDS.tik(u.time);
+              OP.tijd += u.time;
+              const n = OP.rijen.length;
+              if (actions.Omhoog.pressed) {
+                OP.sel = (OP.sel + n - 1) % n;
+                BDS.sfx('hover');
+              }
+              if (actions.Omlaag.pressed) {
+                OP.sel = (OP.sel + 1) % n;
+                BDS.sfx('hover');
+              }
+              const rij = OP.rijen[OP.sel];
+              if (actions.Links.pressed) {
+                rij.links();
+              }
+              if (actions.Rechts.pressed) {
+                rij.rechts();
+              }
+              if (actions.Actie.pressed) {
+                rij.actie();
+              }
+              if (actions.Terug.pressed) {
+                BDS.sfx('klik');
+                BDS.ga('Main');
+              }
+              // markeerstift volgt de gekozen rij
+              OP.marker.y += (rij.y - OP.marker.y) * Math.min(1, u.time * 18);
+              // volledig scherm kan ook buiten het spel veranderen (bijv. met Esc)
+              OP.schermRij.ververs();
+              if (OP.resetTijd > 0) {
+                OP.resetTijd -= u.time;
+                if (OP.resetTijd <= 0) {
+                  OP.rijen[OP.rijen.length - 1].knop.t.text = 'WIS VOORTGANG';
+                }
+              }
+              if (OP.berichtTijd > 0) {
+                OP.berichtTijd -= u.time;
+                OP.bericht.alpha = Math.min(1, OP.berichtTijd * 2);
+              } else {
+                OP.bericht.alpha = 0;
+              }
+            arguments: {}
+            lib: core
+          - eventKey: OnRoomEnd
+            code: |-
+              (window as any).L1 = null;
+              (window as any).HUB = null;
+              (window as any).HOME = null;
+              (window as any).LV = null;
+              (window as any).OP = null;
+            arguments: {}
+            lib: core
         behaviors: []
         extendTypes: ''
         uid: h2R2czJ2gPGwQ3
@@ -1697,6 +4648,566 @@ assets:
         padding: 1
         isBlank: false
         source: L1_schoolbord.png
+      - lastmod: 1793400000000
+        type: texture
+        name: bg_titel
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 1280
+        imgHeight: 720
+        width: 1280
+        height: 720
+        offx: 0
+        offy: 0
+        origname: iT2BgtitelZ.png
+        shape: rect
+        left: 0
+        right: 1280
+        top: 0
+        bottom: 720
+        uid: T2BgtitelZ
+        padding: 1
+        isBlank: false
+        source: bg_titel.png
+      - lastmod: 1793400000000
+        type: texture
+        name: bg_hal
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 1280
+        imgHeight: 720
+        width: 1280
+        height: 720
+        offx: 0
+        offy: 0
+        origname: iT2BghalZ.png
+        shape: rect
+        left: 0
+        right: 1280
+        top: 0
+        bottom: 720
+        uid: T2BghalZ
+        padding: 1
+        isBlank: false
+        source: bg_hal.png
+      - lastmod: 1793400000000
+        type: texture
+        name: bg_levels
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 1280
+        imgHeight: 720
+        width: 1280
+        height: 720
+        offx: 0
+        offy: 0
+        origname: iT2BglevelsZ.png
+        shape: rect
+        left: 0
+        right: 1280
+        top: 0
+        bottom: 720
+        uid: T2BglevelsZ
+        padding: 1
+        isBlank: false
+        source: bg_levels.png
+      - lastmod: 1793400000000
+        type: texture
+        name: bg_opties
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 1280
+        imgHeight: 720
+        width: 1280
+        height: 720
+        offx: 0
+        offy: 0
+        origname: iT2BgoptiesZ.png
+        shape: rect
+        left: 0
+        right: 1280
+        top: 0
+        bottom: 720
+        uid: T2BgoptiesZ
+        padding: 1
+        isBlank: false
+        source: bg_opties.png
+      - lastmod: 1793400000000
+        type: texture
+        name: titel_logo
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 340
+          - 140
+        marginx: 0
+        marginy: 0
+        imgWidth: 680
+        imgHeight: 280
+        width: 680
+        height: 280
+        offx: 0
+        offy: 0
+        origname: iT2TitellogoZ.png
+        shape: rect
+        left: 340
+        right: 340
+        top: 140
+        bottom: 140
+        uid: T2TitellogoZ
+        padding: 1
+        isBlank: false
+        source: titel_logo.png
+      - lastmod: 1793400000000
+        type: texture
+        name: titel_wolk1
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 92
+          - 36
+        marginx: 0
+        marginy: 0
+        imgWidth: 184
+        imgHeight: 72
+        width: 184
+        height: 72
+        offx: 0
+        offy: 0
+        origname: iT2Titelwolk1Z.png
+        shape: rect
+        left: 92
+        right: 92
+        top: 36
+        bottom: 36
+        uid: T2Titelwolk1Z
+        padding: 1
+        isBlank: false
+        source: titel_wolk1.png
+      - lastmod: 1793400000000
+        type: texture
+        name: titel_wolk2
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 64
+          - 24
+        marginx: 0
+        marginy: 0
+        imgWidth: 128
+        imgHeight: 48
+        width: 128
+        height: 48
+        offx: 0
+        offy: 0
+        origname: iT2Titelwolk2Z.png
+        shape: rect
+        left: 64
+        right: 64
+        top: 24
+        bottom: 24
+        uid: T2Titelwolk2Z
+        padding: 1
+        isBlank: false
+        source: titel_wolk2.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_boom1
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 116
+          - 280
+        marginx: 0
+        marginy: 0
+        imgWidth: 232
+        imgHeight: 304
+        width: 232
+        height: 304
+        offx: 0
+        offy: 0
+        origname: iT2Hubboom1Z.png
+        shape: rect
+        left: 116
+        right: 116
+        top: 280
+        bottom: 24
+        uid: T2Hubboom1Z
+        padding: 1
+        isBlank: false
+        source: hub_boom1.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_boom2
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 116
+          - 280
+        marginx: 0
+        marginy: 0
+        imgWidth: 232
+        imgHeight: 304
+        width: 232
+        height: 304
+        offx: 0
+        offy: 0
+        origname: iT2Hubboom2Z.png
+        shape: rect
+        left: 116
+        right: 116
+        top: 280
+        bottom: 24
+        uid: T2Hubboom2Z
+        padding: 1
+        isBlank: false
+        source: hub_boom2.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_boom3
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 88
+          - 208
+        marginx: 0
+        marginy: 0
+        imgWidth: 176
+        imgHeight: 232
+        width: 176
+        height: 232
+        offx: 0
+        offy: 0
+        origname: iT2Hubboom3Z.png
+        shape: rect
+        left: 88
+        right: 88
+        top: 208
+        bottom: 24
+        uid: T2Hubboom3Z
+        padding: 1
+        isBlank: false
+        source: hub_boom3.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_struik
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 60
+          - 76
+        marginx: 0
+        marginy: 0
+        imgWidth: 120
+        imgHeight: 88
+        width: 120
+        height: 88
+        offx: 0
+        offy: 0
+        origname: iT2HubstruikZ.png
+        shape: rect
+        left: 60
+        right: 60
+        top: 76
+        bottom: 12
+        uid: T2HubstruikZ
+        padding: 1
+        isBlank: false
+        source: hub_struik.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_lantaarn
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 28
+          - 176
+        marginx: 0
+        marginy: 0
+        imgWidth: 56
+        imgHeight: 192
+        width: 56
+        height: 192
+        offx: 0
+        offy: 0
+        origname: iT2HublantaarnZ.png
+        shape: rect
+        left: 28
+        right: 28
+        top: 176
+        bottom: 16
+        uid: T2HublantaarnZ
+        padding: 1
+        isBlank: false
+        source: hub_lantaarn.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_bankje
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 84
+          - 100
+        marginx: 0
+        marginy: 0
+        imgWidth: 168
+        imgHeight: 112
+        width: 168
+        height: 112
+        offx: 0
+        offy: 0
+        origname: iT2HubbankjeZ.png
+        shape: rect
+        left: 84
+        right: 84
+        top: 100
+        bottom: 12
+        uid: T2HubbankjeZ
+        padding: 1
+        isBlank: false
+        source: hub_bankje.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_fontein
+        untill: 0
+        grid:
+          - 2
+          - 1
+        axis:
+          - 120
+          - 208
+        marginx: 0
+        marginy: 0
+        imgWidth: 480
+        imgHeight: 232
+        width: 240
+        height: 232
+        offx: 0
+        offy: 0
+        origname: iT2HubfonteinZ.png
+        shape: rect
+        left: 120
+        right: 120
+        top: 208
+        bottom: 24
+        uid: T2HubfonteinZ
+        padding: 1
+        isBlank: false
+        source: hub_fontein.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_schuur
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 124
+          - 248
+        marginx: 0
+        marginy: 0
+        imgWidth: 248
+        imgHeight: 264
+        width: 248
+        height: 264
+        offx: 0
+        offy: 0
+        origname: iT2HubschuurZ.png
+        shape: rect
+        left: 124
+        right: 124
+        top: 248
+        bottom: 16
+        uid: T2HubschuurZ
+        padding: 1
+        isBlank: false
+        source: hub_schuur.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_poort
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 168
+          - 208
+        marginx: 0
+        marginy: 0
+        imgWidth: 336
+        imgHeight: 224
+        width: 336
+        height: 224
+        offx: 0
+        offy: 0
+        origname: iT2HubpoortZ.png
+        shape: rect
+        left: 168
+        right: 168
+        top: 208
+        bottom: 16
+        uid: T2HubpoortZ
+        padding: 1
+        isBlank: false
+        source: hub_poort.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_prikbord
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 68
+          - 140
+        marginx: 0
+        marginy: 0
+        imgWidth: 136
+        imgHeight: 152
+        width: 136
+        height: 152
+        offx: 0
+        offy: 0
+        origname: iT2HubprikbordZ.png
+        shape: rect
+        left: 68
+        right: 68
+        top: 140
+        bottom: 12
+        uid: T2HubprikbordZ
+        padding: 1
+        isBlank: false
+        source: hub_prikbord.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_fietsen
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 96
+          - 92
+        marginx: 0
+        marginy: 0
+        imgWidth: 192
+        imgHeight: 104
+        width: 192
+        height: 104
+        offx: 0
+        offy: 0
+        origname: iT2HubfietsenZ.png
+        shape: rect
+        left: 96
+        right: 96
+        top: 92
+        bottom: 12
+        uid: T2HubfietsenZ
+        padding: 1
+        isBlank: false
+        source: hub_fietsen.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_zone
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 32
+        imgHeight: 32
+        width: 32
+        height: 32
+        offx: 0
+        offy: 0
+        origname: iT2HubzoneZ.png
+        shape: rect
+        left: 0
+        right: 32
+        top: 0
+        bottom: 32
+        uid: T2HubzoneZ
+        padding: 1
+        isBlank: false
+        source: hub_zone.png
+      - lastmod: 1793400000000
+        type: texture
+        name: hub_blok
+        untill: 0
+        grid:
+          - 1
+          - 1
+        axis:
+          - 0
+          - 0
+        marginx: 0
+        marginy: 0
+        imgWidth: 32
+        imgHeight: 32
+        width: 32
+        height: 32
+        offx: 0
+        offy: 0
+        origname: iT2HubblokZ.png
+        shape: rect
+        left: 0
+        right: 32
+        top: 0
+        bottom: 32
+        uid: T2HubblokZ
+        padding: 1
+        isBlank: false
+        source: hub_blok.png
   - type: folder
     uid: tk3NrkwdP94JDN
     colorClass: act
@@ -1999,30 +5510,65 @@ assets:
         animationFPS: 30
         visible: true
         events:
-          - eventKey: OnStep
-            lib: core
-            code: |-
-              if (actions.Links.down) {
-                this.hspeed = -this.snelheid;
-              } else if (actions.Rechts.down) {
-                this.hspeed = this.snelheid;
-              } else {
-                this.hspeed = 0;
-              }
-
-              if (actions.Omhoog.down) {
-                this.vspeed = -this.snelheid;
-              } else if (actions.Omlaag.down) {
-                this.vspeed = this.snelheid;
-              } else {
-                this.vspeed = 0;
-              }
-
-              this.moveSmart('Solid');
-            arguments: {}
           - eventKey: OnCreate
-            code: |
-              this.snelheid = 480;
+            code: |-
+              this.s0 = this.scale.y;
+              this.snelheid = 210;
+              this.loop = 0;
+              this.zIndex = this.y + 415 * this.s0;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              const HUB: any = (window as any).HUB;
+              if (!HUB) {
+                return;
+              }
+              const dt = u.time;
+              const bw = 188 * this.s0;
+              const bh = 415 * this.s0;
+              let dx = 0;
+              let dy = 0;
+              if (actions.Links.down) {
+                dx -= 1;
+              }
+              if (actions.Rechts.down) {
+                dx += 1;
+              }
+              if (actions.Omhoog.down) {
+                dy -= 1;
+              }
+              if (actions.Omlaag.down) {
+                dy += 1;
+              }
+              if (dx !== 0 && dy !== 0) {
+                dx *= 0.7071;
+                dy *= 0.7071;
+              }
+              const v = this.snelheid * dt;
+              const voeten = (x: number, y: number) => ({ l: x + bw * 0.15, t: y + bh - 16, w: bw * 0.7, h: 14 });
+              if (dx !== 0) {
+                const nx = this.x + dx * v;
+                if (!HUB.raakt(voeten(nx, this.y))) {
+                  this.x = nx;
+                }
+              }
+              if (dy !== 0) {
+                const ny = this.y + dy * v;
+                if (!HUB.raakt(voeten(this.x, ny))) {
+                  this.y = ny;
+                }
+              }
+              // Wiebelen tijdens het lopen
+              if (dx !== 0 || dy !== 0) {
+                this.loop += dt * 11;
+                this.skew.x = Math.sin(this.loop) * 0.07;
+                this.scale.y = this.s0 * (1 + Math.abs(Math.sin(this.loop)) * 0.035);
+              } else {
+                this.skew.x *= 0.8;
+                this.scale.y = this.s0;
+              }
+              this.zIndex = this.y + bh;
             arguments: {}
             lib: core
         extends:
@@ -2473,8 +6019,10 @@ assets:
               this.hoek = 0;
               this.raakX = this.x;
               // De camera gaat om de beurt aan en uit: dan kun je erlangs sluipen!
-              this.aanDuur = 3;
-              this.uitDuur = 2.5;
+              const BDS: any = (window as any).BDS;
+              const d: any = [[2.2, 3.2], [3, 2.5], [3.6, 1.8]][BDS.S.moeilijk] || [3, 2.5];
+              this.aanDuur = d[0];
+              this.uitDuur = d[1];
               this.klok = 0;
               this.aan = true;
             arguments: {}
@@ -2541,9 +6089,15 @@ assets:
         events:
           - eventKey: OnCreate
             code: |-
+              const BDS: any = (window as any).BDS;
+              const m: any = [
+                { zicht: 170, snelheid: 62 },
+                { zicht: 220, snelheid: 80 },
+                { zicht: 270, snelheid: 100 }
+              ][BDS.S.moeilijk] || { zicht: 220, snelheid: 80 };
               this.richting = 1; // 1 = rechts, -1 = links
-              this.snelheid = 80;
-              this.zicht = 220;
+              this.snelheid = m.snelheid;
+              this.zicht = m.zicht;
               this.zichtNu = this.zicht;
               this.pauze = 0;
               this.alarm = false;
@@ -2627,6 +6181,7 @@ assets:
             lib: core
           - eventKey: OnStep
             code: |-
+              const BDS: any = (window as any).BDS;
               const L = (window as any).L1;
               if (!L || L.status !== 'spelen') {
                 return;
@@ -2665,6 +6220,7 @@ assets:
                 for (const k of templates.list['kluisje']) {
                   if (L.overlapt(L.spelerBox(this), L.box(k))) {
                     this.verstopt = true;
+                    BDS.sfx('verstop');
                     this.alpha = 0.35;
                     this.x = k.x - W / 2;
                     L.meld('Verstopt! Druk op E om eruit te komen.', 1.5);
@@ -2681,6 +6237,7 @@ assets:
                     this.y = d.partner.y - H;
                     this.vy = 0;
                     this.deurPauze = 0.4;
+                    BDS.sfx('deur');
                     return;
                   }
                 }
@@ -2752,6 +6309,7 @@ assets:
               for (const t of templates.list['toets']) {
                 if (!t.kill && L.overlapt(L.spelerBox(this), L.box(t))) {
                   t.kill = true;
+                  BDS.sfx('toets');
                   L.toetsen += 1;
                   if (L.toetsen >= L.totaal) {
                     L.meld('Alle toetsen! Snel naar de groene uitgang!', 3);
@@ -2769,6 +6327,7 @@ assets:
                   } else if (this.uitgangPauze <= 0) {
                     L.meld('De deur zit op slot. Je mist nog ' + (L.totaal - L.toetsen) + ' toets(en)!', 2);
                     this.uitgangPauze = 2;
+                    BDS.sfx('nee');
                   }
                 }
               }
@@ -2779,6 +6338,518 @@ assets:
           'editor:myCollidingCGroups': []
         lastmod: 1793300000000
         uid: L1sBob00000001
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: bg_titel
+        depth: -1000
+        texture: T2BgtitelZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sBgtitelZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: bg_hal
+        depth: -1000
+        texture: T2BghalZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sBghalZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: bg_levels
+        depth: -1000
+        texture: T2BglevelsZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sBglevelsZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: bg_opties
+        depth: -1000
+        texture: T2BgoptiesZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sBgoptiesZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: titel_logo
+        depth: 50
+        texture: T2TitellogoZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.basisY = this.y;
+              this.tijd = 0;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              this.tijd += u.time;
+              this.y = this.basisY + Math.sin(this.tijd * 1.6) * 6;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sTitellogoZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: titel_wolk1
+        depth: -500
+        texture: T2Titelwolk1Z
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnStep
+            code: |-
+              this.x += 14 * u.time;
+              if (this.x > 1400) {
+                this.x = -260;
+              }
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sTitelwolk1Z
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: titel_wolk2
+        depth: -500
+        texture: T2Titelwolk2Z
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnStep
+            code: |-
+              this.x += 8 * u.time;
+              if (this.x > 1400) {
+                this.x = -200;
+              }
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sTitelwolk2Z
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: titel_bob
+        depth: 20
+        texture: zFp1nck318KfNW
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.basisY = this.y;
+              this.tijd = 0;
+              this.s0 = this.scale.y;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              this.tijd += u.time;
+              const hop = Math.abs(Math.sin(this.tijd * 2.4));
+              this.y = this.basisY - hop * 10;
+              this.scale.y = this.s0 * (1 + (1 - hop) * 0.02);
+              this.skew.x = Math.sin(this.tijd * 2.4) * 0.03;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sTitelbobZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_boom1
+        depth: 0
+        texture: T2Hubboom1Z
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+              this.zwaai = Math.random() * 6;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              this.zwaai += u.time * 1.1;
+              this.skew.x = Math.sin(this.zwaai) * 0.014;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubboom1Z
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_boom2
+        depth: 0
+        texture: T2Hubboom2Z
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+              this.zwaai = Math.random() * 6;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              this.zwaai += u.time * 1.1;
+              this.skew.x = Math.sin(this.zwaai) * 0.014;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubboom2Z
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_boom3
+        depth: 0
+        texture: T2Hubboom3Z
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+              this.zwaai = Math.random() * 6;
+            arguments: {}
+            lib: core
+          - eventKey: OnStep
+            code: |-
+              this.zwaai += u.time * 1.1;
+              this.skew.x = Math.sin(this.zwaai) * 0.014;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubboom3Z
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_struik
+        depth: 0
+        texture: T2HubstruikZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubstruikZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_lantaarn
+        depth: 0
+        texture: T2HublantaarnZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHublantaarnZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_bankje
+        depth: 0
+        texture: T2HubbankjeZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubbankjeZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_fontein
+        depth: 0
+        texture: T2HubfonteinZ
+        playAnimationOnStart: true
+        loopAnimation: true
+        animationFPS: 4
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubfonteinZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_schuur
+        depth: 0
+        texture: T2HubschuurZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubschuurZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_poort
+        depth: 0
+        texture: T2HubpoortZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              // Bob moet vóór de poort kunnen lopen: de poort staat dus altijd 'achter' hem.
+              this.zIndex = this.y - 400;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubpoortZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_prikbord
+        depth: 0
+        texture: T2HubprikbordZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubprikbordZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_fietsen
+        depth: 0
+        texture: T2HubfietsenZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events:
+          - eventKey: OnCreate
+            code: |-
+              this.zIndex = this.y;
+            arguments: {}
+            lib: core
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubfietsenZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_blok
+        depth: 600
+        texture: T2HubblokZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubblokZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_zone_levels
+        depth: 600
+        texture: T2HubzoneZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubzonelevelsZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_zone_opties
+        depth: 600
+        texture: T2HubzoneZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubzoneoptiesZ
+        behaviors: []
+        extendTypes: ''
+      - type: template
+        baseClass: AnimatedSprite
+        name: hub_zone_menu
+        depth: 600
+        texture: T2HubzoneZ
+        playAnimationOnStart: false
+        loopAnimation: true
+        animationFPS: 30
+        visible: true
+        events: []
+        extends:
+          cgroup: ''
+          'editor:myCollidingCGroups': []
+        lastmod: 1793400000000
+        uid: T2sHubzonemenuZ
         behaviors: []
         extendTypes: ''
   - lastmod: 1793198237491
