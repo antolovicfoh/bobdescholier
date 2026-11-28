@@ -4051,11 +4051,6 @@ assets:
                 L.statusTijd = 0;
                 L.wiel = false;
                 BDS.sfx('betrapt');
-                // afleiders die je in deze poging gebruikte krijg je terug
-                for (const k of Object.keys(L.gebruikt)) {
-                  BDS.S.voorraad[k] = Math.min(BDS.maxVoorraad, (BDS.S.voorraad[k] || 0) + L.gebruikt[k]);
-                }
-                L.gebruikt = {};
                 BDS.save();
                 L.groot.text = LVL.spook ? 'BETRAPT?!' : 'BETRAPT!';
                 L.klein.text = reden + (LVL.spook ? '\nDe vleugel laat je niet gaan...' : '\nOpnieuw proberen...');
@@ -7387,11 +7382,6 @@ assets:
                 L.statusTijd = 0;
                 L.wiel = false;
                 BDS.sfx('betrapt');
-                // afleiders die je in deze poging gebruikte krijg je terug
-                for (const k of Object.keys(L.gebruikt)) {
-                  BDS.S.voorraad[k] = Math.min(BDS.maxVoorraad, (BDS.S.voorraad[k] || 0) + L.gebruikt[k]);
-                }
-                L.gebruikt = {};
                 BDS.save();
                 L.groot.text = LVL.spook ? 'BETRAPT?!' : 'BETRAPT!';
                 L.klein.text = reden + (LVL.spook ? '\nDe vleugel laat je niet gaan...' : '\nOpnieuw proberen...');
@@ -9481,11 +9471,6 @@ assets:
                 L.statusTijd = 0;
                 L.wiel = false;
                 BDS.sfx('betrapt');
-                // afleiders die je in deze poging gebruikte krijg je terug
-                for (const k of Object.keys(L.gebruikt)) {
-                  BDS.S.voorraad[k] = Math.min(BDS.maxVoorraad, (BDS.S.voorraad[k] || 0) + L.gebruikt[k]);
-                }
-                L.gebruikt = {};
                 BDS.save();
                 L.groot.text = LVL.spook ? 'BETRAPT?!' : 'BETRAPT!';
                 L.klein.text = reden + (LVL.spook ? '\nDe vleugel laat je niet gaan...' : '\nOpnieuw proberen...');
@@ -11575,11 +11560,6 @@ assets:
                 L.statusTijd = 0;
                 L.wiel = false;
                 BDS.sfx('betrapt');
-                // afleiders die je in deze poging gebruikte krijg je terug
-                for (const k of Object.keys(L.gebruikt)) {
-                  BDS.S.voorraad[k] = Math.min(BDS.maxVoorraad, (BDS.S.voorraad[k] || 0) + L.gebruikt[k]);
-                }
-                L.gebruikt = {};
                 BDS.save();
                 L.groot.text = LVL.spook ? 'BETRAPT?!' : 'BETRAPT!';
                 L.klein.text = reden + (LVL.spook ? '\nDe vleugel laat je niet gaan...' : '\nOpnieuw proberen...');
@@ -13654,11 +13634,6 @@ assets:
                 L.statusTijd = 0;
                 L.wiel = false;
                 BDS.sfx('betrapt');
-                // afleiders die je in deze poging gebruikte krijg je terug
-                for (const k of Object.keys(L.gebruikt)) {
-                  BDS.S.voorraad[k] = Math.min(BDS.maxVoorraad, (BDS.S.voorraad[k] || 0) + L.gebruikt[k]);
-                }
-                L.gebruikt = {};
                 BDS.save();
                 L.groot.text = LVL.spook ? 'BETRAPT?!' : 'BETRAPT!';
                 L.klein.text = reden + (LVL.spook ? '\nDe vleugel laat je niet gaan...' : '\nOpnieuw proberen...');
