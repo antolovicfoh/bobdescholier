@@ -2179,8 +2179,8 @@ assets:
             customSize: !<tag:yaml.org,2002:js/undefined> ''
             customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
             bindings: {}
-          - x: 860
-            'y': 388
+          - x: 1040
+            'y': 610
             opacity: 1
             tint: 16777215
             scale:
@@ -2494,8 +2494,8 @@ assets:
             customSize: !<tag:yaml.org,2002:js/undefined> ''
             customWordWrap: !<tag:yaml.org,2002:js/undefined> ''
             bindings: {}
-          - x: 780
-            'y': 344
+          - x: 960
+            'y': 566
             opacity: 1
             tint: 16777215
             scale:
@@ -5797,7 +5797,7 @@ assets:
                   BDS.sfx('klik');
                   L.pauzeUI.visible = false;
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 });
                 // volume
                 const volRij = (label: string, sleutel: string, y: number) => {
@@ -5888,7 +5888,7 @@ assets:
                   L.pauzeOpen();
                 } else {
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 }
               }
               if (L.popupUI.visible && actions.Actie.pressed) {
@@ -6068,7 +6068,7 @@ assets:
                     L.overlay.visible = false;
                     L.popup('Einde?', BDS.epiloog, () => BDS.ga('Aula'));
                   } else {
-                    BDS.ga('Aula');
+                    BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                   }
                 }
               }
@@ -13825,7 +13825,7 @@ assets:
                   BDS.sfx('klik');
                   L.pauzeUI.visible = false;
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 });
                 // volume
                 const volRij = (label: string, sleutel: string, y: number) => {
@@ -13916,7 +13916,7 @@ assets:
                   L.pauzeOpen();
                 } else {
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 }
               }
               if (L.popupUI.visible && actions.Actie.pressed) {
@@ -14096,7 +14096,7 @@ assets:
                     L.overlay.visible = false;
                     L.popup('Einde?', BDS.epiloog, () => BDS.ga('Aula'));
                   } else {
-                    BDS.ga('Aula');
+                    BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                   }
                 }
               }
@@ -16511,7 +16511,7 @@ assets:
                   BDS.sfx('klik');
                   L.pauzeUI.visible = false;
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 });
                 // volume
                 const volRij = (label: string, sleutel: string, y: number) => {
@@ -16602,7 +16602,7 @@ assets:
                   L.pauzeOpen();
                 } else {
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 }
               }
               if (L.popupUI.visible && actions.Actie.pressed) {
@@ -16782,7 +16782,7 @@ assets:
                     L.overlay.visible = false;
                     L.popup('Einde?', BDS.epiloog, () => BDS.ga('Aula'));
                   } else {
-                    BDS.ga('Aula');
+                    BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                   }
                 }
               }
@@ -19197,7 +19197,7 @@ assets:
                   BDS.sfx('klik');
                   L.pauzeUI.visible = false;
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 });
                 // volume
                 const volRij = (label: string, sleutel: string, y: number) => {
@@ -19288,7 +19288,7 @@ assets:
                   L.pauzeOpen();
                 } else {
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 }
               }
               if (L.popupUI.visible && actions.Actie.pressed) {
@@ -19468,7 +19468,7 @@ assets:
                     L.overlay.visible = false;
                     L.popup('Einde?', BDS.epiloog, () => BDS.ga('Aula'));
                   } else {
-                    BDS.ga('Aula');
+                    BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                   }
                 }
               }
@@ -21883,7 +21883,7 @@ assets:
                   BDS.sfx('klik');
                   L.pauzeUI.visible = false;
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 });
                 // volume
                 const volRij = (label: string, sleutel: string, y: number) => {
@@ -21974,7 +21974,7 @@ assets:
                   L.pauzeOpen();
                 } else {
                   (window as any).AULA_START = LVL.tutorial ? 'ingang' : String(LVL.nr);
-                  BDS.ga('Aula');
+                  BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                 }
               }
               if (L.popupUI.visible && actions.Actie.pressed) {
@@ -22154,7 +22154,7 @@ assets:
                     L.overlay.visible = false;
                     L.popup('Einde?', BDS.epiloog, () => BDS.ga('Aula'));
                   } else {
-                    BDS.ga('Aula');
+                    BDS.ga(LVL.tutorial ? 'HomeRoom' : 'Aula');
                   }
                 }
               }
